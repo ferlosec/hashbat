@@ -5,9 +5,10 @@ from __future__ import annotations
 import base64
 from typing import Any
 
+from ..dates import day, seen
 from ..models import BENIGN, MALICIOUS, NEUTRAL, SUSPICIOUS, Echo
 from ..net import NotFound, SourceError
-from .base import Source, cves, day, digests, engines, facts, uniq
+from .base import Source, cves, digests, engines, facts, uniq
 
 VT = "https://www.virustotal.com/api/v3"
 VENDORS = ("Microsoft", "Kaspersky", "CrowdStrike", "ESET-NOD32", "Symantec", "Sophos", "TrendMicro", "BitDefender")
@@ -127,6 +128,7 @@ class VirusTotal(Source):
                 {
                     "title": " ".join(c["attributes"].get("text", "").split())[:140],
                     "link": f"https://www.virustotal.com/gui/file/{value}/community",
+                    "date": day(c["attributes"].get("date")),
                 }
                 for c in comments[:3]
             ]
@@ -165,7 +167,7 @@ class VirusTotalHost(VirusTotal):
                 for r in a.get("last_dns_records") or []
                 if r.get("type") in ("A", "AAAA")
             ],
-            last_seen=day(a.get("last_analysis_date")),
+            last_seen=seen(a.get("last_analysis_date")),
         )
         if self.config.deep and kind != "url":
             other = "ip_address" if kind == "domain" else "host_name"
@@ -208,7 +210,7 @@ class MetaDefender(Source):
             names=uniq([info.get("display_name")]),
             hashes=digests(info),
             facts=facts(file_type=info.get("file_type_description"), size=info.get("file_size")),
-            last_seen=day(scan.get("start_time")),
+            last_seen=seen(scan.get("start_time")),
         )
 
 
@@ -253,8 +255,8 @@ class OpenTip(Source):
                 packer=info.get("Packer"),
                 popularity=info.get("HitsCount"),
             ),
-            first_seen=day(info.get("FirstSeen")),
-            last_seen=day(info.get("LastSeen")),
+            first_seen=seen(info.get("FirstSeen")),
+            last_seen=seen(info.get("LastSeen")),
         )
 
 
@@ -297,6 +299,6 @@ class PolySwarm(Source):
             names=uniq([hit.get("filename")]),
             hashes=digests(hit),
             facts=facts(file_type=hit.get("extended_type"), size=hit.get("size"), imphash=pe.get("imphash")),
-            first_seen=day(hit.get("first_seen")),
-            last_seen=day(hit.get("last_seen")),
+            first_seen=seen(hit.get("first_seen")),
+            last_seen=seen(hit.get("last_seen")),
         )

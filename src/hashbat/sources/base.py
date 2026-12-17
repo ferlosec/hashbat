@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import datetime as dt
 import json
 import re
 import threading
@@ -105,16 +104,6 @@ class Dataset:
             return json.loads(self.path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             return None
-
-
-def day(value: Any) -> str:
-    """Normalise epoch numbers and assorted date strings to YYYY-MM-DD, or ''."""
-    if not value:
-        return ""
-    if isinstance(value, (int, float)):
-        return dt.datetime.fromtimestamp(value, dt.UTC).strftime("%Y-%m-%d")
-    match = re.match(r"\d{4}-\d{2}-\d{2}", str(value))
-    return match.group() if match else ""
 
 
 def uniq(items: Any, limit: int = 50) -> list[str]:

@@ -5,9 +5,10 @@ from __future__ import annotations
 from collections.abc import Iterator
 from typing import Any
 
+from ..dates import day, seen
 from ..models import MALICIOUS, SUSPICIOUS, Echo
 from ..net import NotFound, Resting, SourceError
-from .base import Source, cves, day, digests, facts, uniq
+from .base import Source, cves, digests, facts, uniq
 
 
 class AbuseCh(Source):
@@ -77,8 +78,8 @@ class MalwareBazaar(AbuseCh):
             yara=uniq(r.get("rule_name") for r in rules),
             cves=cves(hit.get("tags"), [r.get("rule_name") for r in rules]),
             flags=["revoked-cert"] if cert.get("cscb_listed") else [],
-            first_seen=day(hit.get("first_seen")),
-            last_seen=day(hit.get("last_seen")),
+            first_seen=seen(hit.get("first_seen")),
+            last_seen=seen(hit.get("last_seen")),
         )
 
 
@@ -144,8 +145,8 @@ class UrlHaus(AbuseCh):
             ),
             network=[{"kind": "delivery", "value": u["url"]} for u in urls[:30] if u.get("url")],
             flags=["live-delivery"] if live else [],
-            first_seen=day(hit.get("firstseen")),
-            last_seen=day(hit.get("lastseen")),
+            first_seen=seen(hit.get("firstseen")),
+            last_seen=seen(hit.get("lastseen")),
         )
 
 
@@ -187,6 +188,6 @@ class Yaraify(AbuseCh):
                 tlsh=meta.get("tlsh"),
             ),
             cves=cves(rules),
-            first_seen=day(meta.get("first_seen")),
-            last_seen=day(meta.get("last_seen")),
+            first_seen=seen(meta.get("first_seen")),
+            last_seen=seen(meta.get("last_seen")),
         )

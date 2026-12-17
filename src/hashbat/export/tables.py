@@ -8,7 +8,7 @@ from typing import TextIO
 
 from ..correlate import clusters
 from ..models import HIT, Finding
-from ..render import clean, defang
+from ..render import URL_LIMIT, basis, clean, defang
 
 COLUMNS = (
     "query",
@@ -25,6 +25,7 @@ COLUMNS = (
     "file_type",
     "size",
     "names",
+    "urls",
     "signer",
     "imphash",
     "first_seen",
@@ -32,6 +33,7 @@ COLUMNS = (
     "flags",
     "tags",
     "actors",
+    "actor_basis",
     "techniques",
     "cves",
     "exploited_cves",
@@ -71,7 +73,7 @@ def _row(f: Finding) -> list[str]:
         **{k: f.facts.get(k, "") for k in ("file_type", "size", "signer", "imphash")},
         "first_seen": f.first_seen,
         "last_seen": f.last_seen,
-        **{k: "; ".join(getattr(f, k)) for k in ("names", "flags", "tags", "actors", "techniques", "yara")},
+        **{k: "; ".join(getattr(f, k)) for k in ("names", "flags", "tags", "techniques", "yara")},
         **{
             k: "; ".join(defang(n["value"]) for n in f.network if n["kind"] == k)
             for k in ("c2", "delivery", "resolves")
@@ -80,6 +82,9 @@ def _row(f: Finding) -> list[str]:
         "cves": "; ".join(c["id"] for c in f.cves),
         "exploited_cves": "; ".join(c["id"] for c in f.cves if c["exploited"]),
         "engines": "; ".join(f"{vendor}: {name}" for vendor, name in f.engines.items()),
+        "urls": "; ".join(map(defang, f.urls)),
+        "actors": "; ".join(a["actor"] for a in f.attribution),
+        "actor_basis": "; ".join(f"{a['actor']}: {a['basis']}" for a in f.attribution),
         "change": f.change,
     }
     return [_cell(values[c]) for c in COLUMNS]
@@ -116,6 +121,10 @@ def _name(f: Finding) -> str:
     return f.query if f.kind == "file" else clean(defang(f.query)).replace("`", "")
 
 
+def _said(f: Finding, field: str, values: list[str]) -> str:
+    return f"{', '.join(values)} {basis(f, field, values)}" if values else ""
+
+
 def write_markdown(findings: list[Finding], out: TextIO) -> None:
     out.write("# hashbat report\n\n| Indicator | Rating | Score | Family | Known by |\n|---|---|---|---|---|\n")
     for f in findings:
@@ -131,12 +140,21 @@ def write_markdown(findings: list[Finding], out: TextIO) -> None:
             out.write(f"- {_md(reason.source)}{points}: {_md(reason.text)}\n")
         details = [
             ("File type", f.facts.get("file_type")),
-            ("Names", ", ".join(f.names[:5])),
-            ("ATT&CK", ", ".join(f.techniques)),
-            ("CVEs", ", ".join(c["id"] for c in f.cves)),
-            ("YARA", ", ".join(f.yara[:10])),
+            ("Names", _said(f, "names", f.names[:5])),
+            ("Family", ", ".join(f"{x.name} (named by {', '.join(x.sources)})" for x in f.families)),
+            *(("Threat actor, not observed", f"{a['actor']}, {a['basis']}") for a in f.attribution[:4]),
+            ("ATT&CK", _said(f, "techniques", list(f.techniques))),
+            *(
+                ("CVE", f"{c['id']}{', exploited [CISA KEV]' if c['exploited'] else ''}, from {c['origin']}")
+                for c in f.cves
+            ),
+            ("YARA", _said(f, "yara", f.yara[:10])),
+            *(("Context", remark) for remark in f.context),
         ]
         rows = [f"- {label}: {_md(value)}\n" for label, value in details if value]
+        rows += [
+            f"- URL: `{clean(defang(u), URL_LIMIT).replace('`', '')}` {_md(basis(f, 'urls', [u]))}\n" for u in f.urls
+        ]
         rows += [
             f"- {n['kind']}: `{clean(defang(n['value'])).replace('`', '')}`\n"
             for n in f.network

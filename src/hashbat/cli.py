@@ -8,12 +8,15 @@ import json
 import logging
 import sys
 import threading
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
 from rich.console import Console
+from rich.live import Live
 from rich.logging import RichHandler
+from rich.spinner import Spinner
 from rich.table import Table
 from rich.text import Text
 
@@ -253,6 +256,41 @@ ORDER: dict[str, Callable[[Finding], object]] = {
 }
 
 
+class Progress:
+    """A spinner line that is gone before anything else is printed.
+
+    It lives on stderr while results go to stdout, and rich cannot coordinate
+    two consoles. So it has to be taken down for each result and put up again.
+    """
+
+    def __init__(self, console: Console, text: str) -> None:
+        self.console, self.text = console, text
+        self._live: Live | None = None
+
+    def __enter__(self) -> Progress:
+        self._live = Live(Spinner("dots", Text(self.text)), console=self.console, transient=True, refresh_per_second=12)
+        self._live.start()
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        if self._live:
+            self._live.stop()
+            self._live = None
+
+    def update(self, text: str) -> None:
+        self.text = text
+        if live := self._live:
+            live.update(Spinner("dots", Text(text, no_wrap=True, overflow="crop")))
+
+    @contextmanager
+    def cleared(self) -> Iterator[None]:
+        self.__exit__()
+        try:
+            yield
+        finally:
+            self.__enter__()
+
+
 class Batch:
     """One run over a list of indicators, with everything that happens around it."""
 
@@ -291,7 +329,7 @@ class Batch:
         total = before + len(targets)
         heard = 0
         lock = threading.Lock()
-        with self.err.status("listening…", spinner="dots") as status:
+        with Progress(self.err, "listening…") as status:
 
             def progress(_: Target, __: Echo) -> None:
                 nonlocal heard
@@ -303,8 +341,9 @@ class Batch:
                 for finding in self.engine.sweep(targets, width=self.args.jobs, progress=progress):
                     if extra:
                         extra(finding)
-                    self.show(finding, total)
-                    self._virustotal(finding)
+                    with status.cleared():
+                        self.show(finding, total)
+                        self._virustotal(finding)
             except KeyboardInterrupt:
                 self.interrupted = True
         return self.findings[before:]
@@ -421,7 +460,7 @@ def _prompt(batch: Batch, extra: Callable[[Finding], None] | None) -> int:
 def _check(args: argparse.Namespace, out: Console, err: Console) -> int:
     batch = Batch(args, out, err)
     if batch.chatty:
-        out.print(banner(__version__, _ready(batch.engine)))
+        out.print(banner(__version__, _ready(batch.engine), out.width))
 
     def extra(finding: Finding) -> None:
         if finding.kind == "file" or "hollow" in finding.flags:

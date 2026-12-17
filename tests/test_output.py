@@ -2,15 +2,18 @@ import csv
 import http.client
 import io
 import json
+import re
 import threading
+import time
 
 import pytest
 from rich.console import Console
 
-from hashbat import art, cli, export, render
+from hashbat import art, cli, dates, export, render
 from hashbat.cache import Cache
 from hashbat.config import Config
 from hashbat.engine import Engine
+from hashbat.exploits import CveBook
 from hashbat.models import HIT, MALICIOUS, Echo, Finding
 from hashbat.server import make_server
 from hashbat.targets import Target
@@ -134,3 +137,159 @@ def test_public_address_always_gets_a_token(stub_engine):
     server = make_server(stub_engine, "0.0.0.0", 0)
     assert len(server.RequestHandlerClass.token) > 20
     server.server_close()
+
+
+SHA256 = "ed01ebfbc9eb5bbea545af4d01bf5f1071661840480439c6e5babe8e080e41aa"
+SHA1 = "5ff465afaabcbf0150d1a3ab2c2e74f3a4426467"
+URL = "https://raw.example-host.com/some/really/quite/long/path/to/refs/heads/main/WannaCry.EXE"
+DEFANGED = "hxxps://raw[.]example-host[.]com/some/really/quite/long/path/to/refs/heads/main/WannaCry.EXE"
+C2 = "a" * 50 + ".example-c2.com"
+
+
+@pytest.fixture
+def rich_finding(book):
+    """A finding with every kind of long value, from two mocked sources."""
+    scan = Echo(
+        "filescan", HIT, MALICIOUS, 0.9, "malicious, 2 reports", families={"WannaCry": 1},
+        names=["WannaCry.exe", URL], tags=["peexe", "CVE-2017-0147"], cves=["CVE-2017-0147"],
+        hashes={"sha1": SHA1}, network=[{"kind": "c2", "value": C2}], last_seen="2026-12-10",
+    )  # fmt: skip
+    pulses = Echo(
+        "otx", HIT, MALICIOUS, 0.6, "2 pulses", actors=["Lazarus Group"], first_seen="2024-12-19",
+        reports=[
+            {"title": "InQuest - 03-09-2025", "link": "https://otx.test/1", "date": "2025-09-04"},
+            {"title": "InQuest - 06-03-2025", "link": "https://otx.test/2", "date": "2025-03-07"},
+            {"title": "Campaign of 05-04-2025", "link": "https://otx.test/3"},
+            {"title": "WannaCry again", "link": "https://otx.test/4", "date": "2026-11-01"},
+        ],
+    )  # fmt: skip
+    kev = CveBook(None, {"CVE-2017-0147": {"name": "SMB leak", "added": "", "ransomware": True}})
+    hashes = {"sha256": SHA256, "sha1": SHA1, "md5": MD5}
+    return conclude(Target(SHA256), hashes, [scan, pulses, Echo("cymru", "error", headline="timed out")], {}, book, kev)
+
+
+def draw(finding, width, **options):
+    console = Console(file=io.StringIO(), width=width, force_terminal=False)
+    render.card(console, finding, 1, 1, **options)
+    return console.file.getvalue()
+
+
+@pytest.mark.parametrize("verbose", [False, True])
+@pytest.mark.parametrize("width", [50, 80, 120])
+def test_indicators_are_never_split(rich_finding, width, verbose):
+    lines = draw(rich_finding, width, verbose=verbose).splitlines()
+    for value in (SHA256, SHA1, MD5, DEFANGED, render.defang(C2)):
+        assert any(value in line for line in lines), value
+    # Only a line holding one unbreakable value may be wider than the window, and it starts at the edge.
+    for line in lines:
+        assert len(line.rstrip()) <= width or (" " not in line and line[0] != " "), line
+
+
+def test_wide_windows_keep_label_and_hash_together(rich_finding):
+    assert f"      hash  {SHA256}" in draw(rich_finding, 80)
+    assert f"      hash\n{SHA256}\n" in draw(rich_finding, 50).replace("  \n", "\n")
+
+
+def test_flags_that_do_not_fit_the_band_get_their_own_row(rich_finding):
+    rich_finding.flags = ["abusable", "byovd", "contested"]
+    narrow = draw(rich_finding, 50)
+    assert "flags  legitimate but abusable" in narrow and "CONTESTED" in narrow
+    assert "CONTESTED" in draw(rich_finding, 120).splitlines()[0]
+
+
+@pytest.mark.parametrize("width", [20, 40, 50, 80, 120])
+def test_banner_never_wraps_and_keeps_its_caption_below_the_art(width):
+    console = Console(file=io.StringIO(), width=width, force_terminal=False)
+    console.print(art.banner("0.1.0", "17 of 34 sources ready", width))
+    lines = console.file.getvalue().splitlines()
+    assert all(len(line.rstrip()) <= width for line in lines) and any("hashbat 0.1.0" in line for line in lines)
+    drawn = [n for n, line in enumerate(lines) if set(line) & set("█▀▄")]
+    assert bool(drawn) == (width >= 39)
+    assert not any(c.isalpha() for n in drawn for c in lines[n])
+
+
+def test_every_claim_names_its_source(rich_finding):
+    text = " ".join(draw(rich_finding, 120).split())
+    assert "family WannaCryptor named by filescan" in text
+    assert "Lazarus Group not observed, derived from the family: Malpedia links WannaCryptor" in text
+    assert "named in reports on otx" in text
+    assert "CVE-2017-0147 exploited by ransomware [CISA KEV] from a tag on filescan" in text
+    assert "context CVE-2017-0147 comes from a tag on filescan." in text and "Patch" not in text
+    assert "names WannaCry.exe [filescan]" in text and f"urls {DEFANGED} [filescan]" in text
+    assert "seen 2024-12-19 to 2026-12-10 [otx, filescan]" in text
+    assert rich_finding.names == ["WannaCry.exe"] and rich_finding.urls == [URL]
+
+
+def test_reports_are_dated_and_newest_first(rich_finding):
+    assert [r["title"] for r in rich_finding.reports] == [
+        "WannaCry again",
+        "InQuest - 2025-09-03",
+        "InQuest - 2025-03-06",
+        "Campaign of 05-04-2025",  # nothing says which is the month, so it stays as written
+    ]
+
+
+@pytest.mark.parametrize(
+    "raw,near,expected",
+    [
+        ("on 25-12-2025", "", "on 2025-12-25"),
+        ("on 12/25/2025", "", "on 2025-12-25"),
+        ("on 2025/3/6", "", "on 2025-03-06"),
+        ("Nov 14, 2026 and 3 December 2026", "", "2026-11-14 and 2026-12-03"),
+        ("03-09-2025", "", "03-09-2025"),
+        ("03-09-2025", "2025-03-10", "2025-03-09"),
+        ("31-31-2025, v1.2.2024.1 and 2025-09-03", "", "31-31-2025, v1.2.2024.1 and 2025-09-03"),
+    ],
+)
+def test_dates_become_iso_or_stay_as_they_are(raw, near, expected):
+    assert dates.iso_dates(raw, near) == expected
+
+
+def test_an_unreadable_date_is_shown_raw_but_never_wins_over_a_real_one(book):
+    odd = Echo("a", HIT, MALICIOUS, 1, last_seen=dates.seen("week 49 of 2026"))
+    assert conclude(Target(MD5), {}, [odd], {}, book).last_seen == "week 49 of 2026"
+    real = Echo("b", HIT, MALICIOUS, 1, last_seen=dates.seen("Mon, 28 Dec 2020 09:45:12 GMT"))
+    assert conclude(Target(MD5), {}, [odd, real], {}, book).last_seen == "2020-12-28"
+
+
+def screen(stream):
+    """What a terminal would show: enough of VT100 for a spinner."""
+    lines, row, column = [""], 0, 0
+    for token in re.findall(r"\x1b\[[0-9;?]*[A-Za-z]|[\r\n]|[^\x1b\r\n]+", stream):
+        if token == "\r":
+            column = 0
+        elif token == "\n":
+            row, column = row + 1, 0
+            lines += [""] * (row + 1 - len(lines))
+        elif token.startswith("\x1b["):
+            if token == "\x1b[2K":
+                lines[row] = ""
+            elif token[-1] == "A":
+                row -= int(token[2:-1] or 1)
+        else:
+            lines[row] = lines[row][:column].ljust(column) + token + lines[row][column + len(token) :]
+            column += len(token)
+    return lines
+
+
+@pytest.mark.parametrize("width", [50, 80, 120])
+def test_progress_is_gone_before_results_appear(monkeypatch, rich_finding, width):
+    stream = io.StringIO()  # one terminal, written to by both stdout and stderr
+
+    def check(self, target, progress=None):
+        for echo in rich_finding.echoes:
+            progress(target, echo)
+            time.sleep(0.1)  # long enough for the spinner to be drawn
+        return rich_finding
+
+    monkeypatch.setattr(Engine, "check", check)
+    monkeypatch.setattr(Engine, "active", property(lambda self: ["mock"]))
+    monkeypatch.setattr(cli, "_engine", lambda args: Engine(Config(), Cache(None), sources=[]))
+    args = cli._parser().parse_args(["check", SHA256, MD5])
+    out, err = (Console(file=stream, width=width, force_terminal=True, color_system=None) for _ in range(2))
+    assert cli._check(args, out, err) == 0
+    assert "listening…" in stream.getvalue()  # it was there
+    shown = screen(stream.getvalue())
+    assert not any("listening" in line for line in shown)  # and it is gone
+    bands = [line[:17].rstrip() for line in shown if rich_finding.rating.upper() in line]
+    assert bands == [f" {n}/2  {rich_finding.rating.upper()}" for n in (1, 2)]

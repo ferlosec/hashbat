@@ -3,11 +3,12 @@
 import pytest
 
 from hashbat import sources as registry
+from hashbat.dates import day
 from hashbat.models import BENIGN, MALICIOUS, NEUTRAL, SUSPICIOUS
 from hashbat.net import NotFound, Resting
 from hashbat.sources.abusech import MalwareBazaar, ThreatFox, UrlHaus, Yaraify
 from hashbat.sources.antivirus import MetaDefender, OpenTip, PolySwarm, VirusTotal
-from hashbat.sources.base import day, engines
+from hashbat.sources.base import engines
 from hashbat.sources.community import Maltiverse, Misp, Otx, Valhalla
 from hashbat.sources.knownfiles import Cymru, Hashlookup, LolDrivers
 from hashbat.sources.repositories import MalShare, Mwdb

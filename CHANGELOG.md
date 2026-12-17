@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.1
+
+- Output fits narrow terminals. Hashes and URLs are never broken across lines.
+- The banner caption sits below the artwork, and the artwork is dropped when there is no room.
+- The progress line is cleared before results are printed.
+- Every claim names its source. Threat-group links say what they are based on and are marked
+  as not observed.
+- CVEs appear as context with their origin, no longer as an instruction to patch.
+- Download URLs have their own field, separate from file names.
+- Dates are shown as YYYY-MM-DD, and reports are listed newest first.
+- CSV files have new columns, `urls` and `actor_basis`, so start a new file when using `--append`.
+
 ## 0.1.0
 
 First release.

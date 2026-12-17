@@ -9,7 +9,7 @@ from typing import TextIO
 from .. import art
 from ..correlate import clusters
 from ..models import ERROR, HIT, MISS, Finding
-from ..render import FLAGS, KIND, clean, defang, size
+from ..render import FLAGS, KIND, URL_LIMIT, basis, clean, defang, size, via
 from .rules import today
 
 STYLE = """
@@ -18,8 +18,8 @@ STYLE = """
 @media(prefers-color-scheme:dark){:root{--ground:#12151c;--raised:#1a1e28;--line:#2c3240;--text:#e6e9f0;--soft:#98a2b8;
 --malicious:#ff6b78;--suspicious:#f5b83d;--benign:#52b788;--neutral:#8fb8de}}
 *{box-sizing:border-box}body{margin:0 auto;max-width:1040px;padding:28px 20px 60px;background:var(--ground);color:var(--text);
-font:15px/1.55 system-ui,"Segoe UI",sans-serif}header{display:flex;gap:20px;align-items:center;margin-bottom:28px}
-header svg{width:148px;flex:none}h1{margin:0;font:700 24px/1.2 ui-monospace,Consolas,monospace}h2{font-size:17px;margin:32px 0 10px}
+font:15px/1.55 system-ui,"Segoe UI",sans-serif}header{margin-bottom:28px}
+header svg{display:block;width:222px;margin-bottom:14px}h1{margin:0;font:700 24px/1.2 ui-monospace,Consolas,monospace}h2{font-size:17px;margin:32px 0 10px}
 p{margin:0}.soft{color:var(--soft);font-size:13px}code,.q{font-family:ui-monospace,Consolas,monospace;font-size:13px;overflow-wrap:anywhere}
 .scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}th{text-align:left;font-size:13px;color:var(--soft);font-weight:400}
 td,th{padding:6px 12px 6px 0;border-bottom:1px solid var(--line);vertical-align:top}td.n{text-align:right;font-variant-numeric:tabular-nums}
@@ -38,6 +38,10 @@ def _t(value: object, limit: int = 400) -> str:
     return escape(clean(value, limit))
 
 
+def _soft(text: str) -> str:
+    return f"<span class=soft>{_t(text, 900)}</span>" if text else ""
+
+
 def _list(items: Iterable[str]) -> str:
     return "<ul>" + "".join(f"<li>{i}</li>" for i in items) + "</ul>"
 
@@ -48,6 +52,9 @@ def _card(f: Finding) -> str:
 
     def source(key: str) -> str:
         return f'<a href="{escape(links[key])}" rel="noreferrer">{_t(key)}</a>' if key in links else _t(key)
+
+    def said(field: str, values: list[str], shown: list[str] | None = None) -> str:
+        return f"{_t(', '.join(shown or values), 1500)} {_soft(basis(f, field, values))}" if values else ""
 
     rows: list[tuple[str, str]] = []
 
@@ -60,9 +67,14 @@ def _card(f: Finding) -> str:
         f'<span class="soft">{_t(r.text)}</span>' for r in f.reasons) if f.reasons else "")  # fmt: skip
     row("Next steps", _list(_t(lead) for lead in f.leads) if f.leads else "")
     row("Changed", _t(f.change))
+    row("Context", _list(_t(remark) for remark in f.context) if f.context else "")
     row("Family", _list(
-        f"{_t(x.name)} <span class=soft>{_t('; '.join(filter(None, [', '.join(x.aliases[:5]), ('linked to ' + ', '.join(x.actors[:3])) if x.actors else ''])))}</span>"
+        f"{_t(x.name)} {_soft('named by ' + ', '.join(x.sources))}"
+        + (f"<br>{_soft('also ' + ', '.join(x.aliases[:5]) + ' [malpedia]')}" if x.aliases else "")
         for x in f.families) if f.families else "")  # fmt: skip
+    row("Threat actors", _list(
+        f"{_t(claim['actor'])} {_soft('not observed, ' + claim['basis'])}" for claim in f.attribution)
+        if f.attribution else "")  # fmt: skip
     row("Detections", _list(f"{_t(v)}: {_t(n)}" for v, n in f.engines.items()) if f.engines else "")
     for kind in ("sha256", "sha1", "md5"):
         row(kind.upper(), f"<code>{f.hashes[kind]}</code>" if kind in f.hashes else "")
@@ -70,20 +82,28 @@ def _card(f: Finding) -> str:
               "country": "Country", "as_name": "Network", "registrar": "Registrar", "created": "Registered", "ports": "Open ports",
               "software": "Software", "abuse_contact": "Abuse contact"}  # fmt: skip
     for key, label in labels.items():
-        row(label, _t(f.facts.get(key) or ""))
+        row(label, f"{_t(f.facts[key])} {_soft(basis(f, 'facts', [key]))}" if f.facts.get(key) else "")
     row("Size", _t(size(f.facts["size"])) if f.facts.get("size") else "")
-    row("Names", _t(", ".join(defang(n) if "://" in n else n for n in f.names[:8]), 900))
-    row("Reported", _t(" to ".join(filter(None, [f.first_seen, f.last_seen]))))
-    row("Threat actors", _t(", ".join(f.actors[:8])))
-    row("Tags", _t(", ".join(f.tags[:20]), 900))
-    row("ATT&amp;CK", _t(", ".join(f"{t} {n}".strip() for t, n in f.techniques.items()), 1500))
-    row("CVEs", _t(", ".join(c["id"] + (" (exploited)" if c["exploited"] else "") for c in f.cves), 900))
-    row("YARA", _t(", ".join(f.yara[:15]), 900))
+    row("Names", said("names", f.names[:8]))
+    row(
+        "URLs",
+        _list(f"<code>{_t(defang(u), URL_LIMIT)}</code> {_soft(basis(f, 'urls', [u]))}" for u in f.urls)
+        if f.urls
+        else "",
+    )
+    reported = " to ".join(filter(None, [f.first_seen, f.last_seen]))
+    row("Reported", f"{_t(reported)} {_soft(via(*f.origins.get('seen', {}).values()))}" if reported else "")
+    row("Tags", said("tags", f.tags[:20]))
+    row("ATT&amp;CK", said("techniques", list(f.techniques), [f"{t} {n}".strip() for t, n in f.techniques.items()]))
+    row("CVEs", _list(
+        f"{_t(c['id'])} {_soft(('exploited [CISA KEV], ' if c['exploited'] else '') + 'from ' + c['origin'])}"
+        for c in f.cves) if f.cves else "")  # fmt: skip
+    row("YARA", said("yara", f.yara[:15]))
     row("Related", _list(
-        f"<span class=soft>{KIND[n['kind']]}</span> <code>{_t(n['value'] if n['kind'] == 'sample' else defang(n['value']))}</code>"
-        for n in f.network[:15]) if f.network else "")  # fmt: skip
+        f"{_soft(KIND[n['kind']])} <code>{_t(n['value'] if n['kind'] == 'sample' else defang(n['value']), URL_LIMIT)}</code> "
+        f"{_soft(basis(f, 'network', [n['value']]))}" for n in f.network[:15]) if f.network else "")  # fmt: skip
     row("Reports", _list(
-        f'<a href="{escape(r["link"])}" rel="noreferrer">{_t(r["title"])}</a>'
+        f'{_soft(r["date"])} <a href="{escape(r["link"])}" rel="noreferrer">{_t(r["title"])}</a> {_soft(via([r["source"]]))}'
         for r in f.reports if r["link"].startswith("https://")) if f.reports else "")  # fmt: skip
     missed = [e.source for e in f.echoes if e.state == MISS]
     row("Never seen by", _t(", ".join(missed)))

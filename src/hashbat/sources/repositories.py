@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from ..dates import seen
 from ..models import BENIGN, MALICIOUS, NEUTRAL, SUSPICIOUS, Echo
 from ..net import NotFound, Resting, SourceError
-from .base import Source, day, digests, engines, facts, uniq
+from .base import Source, digests, engines, facts, uniq
 
 
 class MalShare(Source):
@@ -101,5 +102,5 @@ class Mwdb(Source):
             names=uniq([hit.get("file_name"), *(hit.get("alt_names") or [])]),
             hashes=digests(hit),
             facts=facts(file_type=hit.get("file_type"), size=hit.get("file_size"), ssdeep=hit.get("ssdeep")),
-            first_seen=day(hit.get("upload_time")),
+            first_seen=seen(hit.get("upload_time")),
         )

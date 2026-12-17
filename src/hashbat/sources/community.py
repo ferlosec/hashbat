@@ -7,9 +7,10 @@ from collections import Counter
 from typing import Any
 
 from ..config import Config
+from ..dates import day, seen
 from ..models import BENIGN, MALICIOUS, NEUTRAL, SUSPICIOUS, Echo
 from ..net import Client, NotFound, Resting
-from .base import Source, cves, day, digests, facts, instance_name, uniq
+from .base import Source, cves, digests, facts, instance_name, uniq
 
 _TECHNIQUE = re.compile(r"T\d{4}(?:\.\d{3})?")
 
@@ -75,8 +76,12 @@ class Otx(Source):
             techniques={t: labels[t] for t, c in techniques.most_common(15) if c >= floor},
             actors=uniq(p.get("adversary") for p in pulses),
             reports=[
-                {"title": p.get("name", ""), "link": f"https://otx.alienvault.com/pulse/{p.get('id')}"}
-                for p in sorted(pulses, key=lambda p: -(p.get("subscriber_count") or 0))[:5]
+                {
+                    "title": p.get("name", ""),
+                    "link": f"https://otx.alienvault.com/pulse/{p.get('id')}",
+                    "date": day(p.get("created")),
+                }
+                for p in sorted(pulses, key=lambda p: str(p.get("created") or ""), reverse=True)[:8]
             ],
             cves=cves([p.get("name") for p in pulses], [p.get("tags") for p in pulses]),
             first_seen=min((d for p in pulses if (d := day(p.get("created")))), default=""),
@@ -127,7 +132,7 @@ class Maltiverse(Source):
             ],
             cves=cves(hit.get("tag"), [b.get("description") for b in listings]),
             first_seen=day(min((b["first_seen"] for b in listings if b.get("first_seen")), default="")),
-            last_seen=day(hit.get("modification_time")),
+            last_seen=seen(hit.get("modification_time")),
         )
 
 

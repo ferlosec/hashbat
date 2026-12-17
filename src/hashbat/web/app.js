@@ -68,19 +68,32 @@ function trace(echoes) {
   return el("ul", { className: "trace" }, ...bars);
 }
 
+// The sources behind some values of a field, such as "[otx, filescan]".
+function via(f, field, values) {
+  const held = f.origins[field] || {};
+  const names = [...new Set(values.flatMap((v) => held[v] || []))];
+  return names.length ? `[${names.join(", ")}]` : "";
+}
+
+function said(f, field, values, shown = values) {
+  return values.length ? `${shown.join(", ")} ${via(f, field, values)}` : "";
+}
+
 function facts(f) {
   const rows = [
     ["File type", f.facts.file_type], ["Size", f.facts.size && `${Number(f.facts.size).toLocaleString()} bytes`],
-    ["Names", f.names.slice(0, 6).map((n) => (n.includes("://") ? defang(n) : n)).join(", ")],
+    ["Names", said(f, "names", f.names.slice(0, 6))], ["URLs", said(f, "urls", f.urls, f.urls.map(defang))],
     ["Product", f.facts.product], ["Signer", f.facts.signer], ["Compiled", f.facts.compiled],
     ["Network", [f.facts.asn && `AS${f.facts.asn}`, f.facts.as_name, f.facts.prefix, f.facts.country].filter(Boolean).join(", ")],
     ["Registered", [f.facts.created, f.facts.registrar].filter(Boolean).join(", ")], ["Expires", f.facts.expires],
     ["Reverse DNS", f.facts.reverse_dns], ["Open ports", f.facts.ports], ["Software", f.facts.software],
     ["Page title", f.facts.page_title], ["Abuse contact", f.facts.abuse_contact],
     ["Detections", Object.entries(f.engines).slice(0, 8).map(([v, n]) => `${v}: ${n}`).join(", ")],
-    ["Reported", [f.first_seen, f.last_seen].filter(Boolean).join(" to ")], ["Tags", f.tags.slice(0, 14).join(", ")],
-    ["ATT&CK", Object.entries(f.techniques).slice(0, 10).map(([id, name]) => `${id} ${name}`.trim()).join(", ")],
-    ["CVEs", f.cves.map((c) => c.id + (c.exploited ? " (exploited)" : "")).join(", ")], ["YARA", f.yara.slice(0, 10).join(", ")], ["Imphash", f.facts.imphash],
+    ["Reported", said(f, "seen", Object.keys(f.origins.seen || {}), [[f.first_seen, f.last_seen].filter(Boolean).join(" to ")])],
+    ["Tags", said(f, "tags", f.tags.slice(0, 14))],
+    ["ATT&CK", said(f, "techniques", Object.keys(f.techniques).slice(0, 10),
+      Object.entries(f.techniques).slice(0, 10).map(([id, name]) => `${id} ${name}`.trim()))],
+    ["CVEs", f.cves.map((c) => `${c.id}${c.exploited ? ", exploited [CISA KEV]" : ""}, from ${c.origin}`).join("; ")], ["YARA", said(f, "yara", f.yara.slice(0, 10))], ["Imphash", f.facts.imphash],
     ["SHA-256", f.hashes.sha256], ["SHA-1", f.hashes.sha1], ["MD5", f.hashes.md5],
   ];
   return el("dl", {}, ...rows.filter(([, v]) => v).flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, String(v))]));
@@ -94,11 +107,15 @@ function card(f, open) {
     el("b", {}, r.points ? `${r.points > 0 ? "+" : "−"}${Math.abs(r.points)}` : "·"),
     el("span", {}, link(links[r.source], titles[r.source] || r.source), " ", el("small", {}, r.text))));
   const families = f.families.map((x) => el("li", {}, link(x.link, x.name), " ",
-    el("small", {}, [`${x.sources.length} source${x.sources.length === 1 ? "" : "s"}`,
-      x.aliases.length && `also ${x.aliases.slice(0, 4).join(", ")}`,
-      x.actors.length && `linked to ${x.actors.slice(0, 3).join(", ")}`].filter(Boolean).join("; "))));
+    el("small", {}, [`named by ${x.sources.map((n) => titles[n] || n).join(", ")}`,
+      x.aliases.length && `also ${x.aliases.slice(0, 4).join(", ")} [malpedia]`].filter(Boolean).join("; "))));
+  const actors = f.attribution.slice(0, 4).map((a) => el("li", {}, a.actor, " ",
+    el("small", {}, `not observed, ${a.basis}`)));
+  const reports = f.reports.map((r) => el("li", {}, el("small", {}, r.date ? `${r.date} ` : ""), link(r.link, r.title),
+    " ", el("small", {}, `[${r.source}]`)));
   const network = f.network.slice(0, 12).map((n) => el("li", {},
-    el("small", {}, `${LINKS[n.kind]} `), el("code", {}, n.kind === "sample" ? n.value : defang(n.value))));
+    el("small", {}, `${LINKS[n.kind]} `), el("code", {}, n.kind === "sample" ? n.value : defang(n.value)), " ",
+    el("small", {}, via(f, "network", [n.value]))));
   const related = el("div", {}, list(network));
   if (f.trails.length) {
     const button = el("button", { type: "button", className: "quiet", textContent: `Check ${f.trails.length} of these` });
@@ -110,9 +127,11 @@ function card(f, open) {
     why.length ? block("Why this score", list(why, "why")) : null,
     block(f.kind === "file" ? "File" : "Host", facts(f)),
     families.length ? block("Family", list(families)) : null,
+    actors.length ? block("Threat actors", list(actors)) : null,
+    f.context.length ? block("Context", list(f.context)) : null,
     f.leads.length ? block("Next steps", list(f.leads)) : null,
     network.length ? block("Related", related) : null,
-    f.reports.length ? block("Reports", list(f.reports.map((r) => link(r.link, r.title)))) : null,
+    f.reports.length ? block("Reports", list(reports)) : null,
     failed.length ? block("Did not answer", list(failed.map((e) => `${titles[e.source] || e.source}: ${e.headline}`))) : null,
     block("Open elsewhere", list(Object.entries(f.pivots).map(([name, href]) => link(href, name)), "inline")));
 

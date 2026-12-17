@@ -52,7 +52,7 @@ class Echo:
     actors: list[str] = field(default_factory=list)
     yara: list[str] = field(default_factory=list)
     network: list[dict[str, str]] = field(default_factory=list)  # {kind, value}, see LINKS
-    reports: list[dict[str, str]] = field(default_factory=list)  # {title, link}
+    reports: list[dict[str, str]] = field(default_factory=list)  # {title, link, date}
     cves: list[str] = field(default_factory=list)
     flags: list[str] = field(default_factory=list)
     engines: dict[str, str] = field(default_factory=dict)  # AV vendor -> what it calls the file
@@ -104,21 +104,25 @@ class Finding:
     reasons: list[Reason] = field(default_factory=list)
     families: list[Family] = field(default_factory=list)
     leads: list[str] = field(default_factory=list)
+    context: list[str] = field(default_factory=list)  # background for the analyst, not a task
     detections: dict[str, tuple[int, int]] = field(default_factory=dict)
     tags: list[str] = field(default_factory=list)
     names: list[str] = field(default_factory=list)
+    urls: list[str] = field(default_factory=list)  # download locations that sources list among the names
     facts: dict[str, Any] = field(default_factory=dict)
     techniques: dict[str, str] = field(default_factory=dict)
-    actors: list[str] = field(default_factory=list)
+    actors: list[str] = field(default_factory=list)  # named by a source, see attribution for the rest
+    attribution: list[dict[str, str]] = field(default_factory=list)  # {actor, basis}
     yara: list[str] = field(default_factory=list)
     network: list[dict[str, str]] = field(default_factory=list)
-    reports: list[dict[str, str]] = field(default_factory=list)
-    cves: list[dict[str, Any]] = field(default_factory=list)  # {id, exploited, ransomware, name, epss}
+    reports: list[dict[str, str]] = field(default_factory=list)  # {title, link, date, source}
+    cves: list[dict[str, Any]] = field(default_factory=list)  # {id, exploited, ransomware, name, epss, origin}
     engines: dict[str, str] = field(default_factory=dict)
     change: str = ""  # what moved since this was last checked
     first_seen: str = ""
     last_seen: str = ""
     echoes: list[Echo] = field(default_factory=list)
+    origins: dict[str, dict[str, list[str]]] = field(default_factory=dict)  # field -> value -> sources
     pivots: dict[str, str] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:

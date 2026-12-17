@@ -6,9 +6,10 @@ import threading
 from typing import Any
 
 from ..config import Config
+from ..dates import day, seen
 from ..models import BENIGN, MALICIOUS, NEUTRAL, SUSPICIOUS, Echo
 from ..net import Client, NotFound, SourceError
-from .base import Source, cves, day, digests, facts, instance_name, uniq
+from .base import Source, cves, digests, facts, instance_name, uniq
 
 
 class HybridAnalysis(Source):
@@ -46,7 +47,7 @@ class HybridAnalysis(Source):
             hashes={"sha256": value},
             facts=facts(file_type=reply.get("type"), size=reply.get("size")),
             cves=cves(reply.get("tags")),
-            last_seen=day(reply.get("analysis_start_time")),
+            last_seen=seen(reply.get("analysis_start_time")),
         )
 
 
@@ -93,7 +94,7 @@ class Triage(Source):
             facts=facts(size=sample.get("size")),
             techniques={str(t): "" for s in signatures for t in s.get("ttp") or []},
             network=[{"kind": "c2", "value": str(c)} for conf in configs for c in conf.get("c2") or []][:30],
-            last_seen=day(row.get("completed")),
+            last_seen=seen(row.get("completed")),
         )
 
 
@@ -186,7 +187,7 @@ class Intezer(Source):
             link=hit.get("analysis_url") or "https://analyze.intezer.com",
             families={family: 1.0} if family and stance == MALICIOUS else {},
             hashes=digests(hit),
-            last_seen=day(hit.get("analysis_time")),
+            last_seen=seen(hit.get("analysis_time")),
         )
 
 
@@ -230,7 +231,7 @@ class JoeSandbox(Source):
                 tags=uniq(info.get("tags")),
                 names=uniq([info.get("filename")]),
                 hashes=digests(info),
-                last_seen=day(info.get("time")),
+                last_seen=seen(info.get("time")),
             )
         raise NotFound
 
@@ -280,5 +281,5 @@ class Cape(Source):
             tags=uniq(task.get("tags_tasks")),
             names=uniq([task.get("target")]),
             hashes=digests(task.get("sample") or {}),
-            last_seen=day(task.get("completed_on")),
+            last_seen=seen(task.get("completed_on")),
         )

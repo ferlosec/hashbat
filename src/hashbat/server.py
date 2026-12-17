@@ -188,7 +188,7 @@ def make_server(engine: Engine, host: str, port: int, token: str = "") -> Thread
 def run(engine: Engine, host: str, port: int, out: Console) -> int:
     server = make_server(engine, host, port)
     token = server.RequestHandlerClass.token  # type: ignore[attr-defined]
-    out.print(art.banner(__version__, f"{len(engine.active)} of {len(engine.names)} sources ready"))
+    out.print(art.banner(__version__, f"{len(engine.active)} of {len(engine.names)} sources ready", out.width))
     url = f"http://{host}:{server.server_address[1]}/" + (f"#token={token}" if token else "")
     out.print(Text(f"  Open {url}\n  Press Ctrl-C to stop."), soft_wrap=True)
     if token:

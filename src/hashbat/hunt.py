@@ -10,11 +10,12 @@ from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
 from typing import Any
 
+from .dates import day
 from .engine import Engine
 from .net import NotFound, SourceError
 from .sources.abusech import AbuseCh, MalwareBazaar, ThreatFox
 from .sources.antivirus import VirusTotal
-from .sources.base import Source, day
+from .sources.base import Source
 from .sources.community import Otx, Valhalla
 from .targets import Target, classify
 

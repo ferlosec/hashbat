@@ -19,8 +19,10 @@ from __future__ import annotations
 
 import math
 from collections import Counter, defaultdict
+from collections.abc import Callable, Iterable
 from datetime import UTC, datetime
 
+from .dates import is_iso, iso_dates
 from .exploits import CveBook
 from .families import FamilyBook, consensus
 from .models import BENIGN, CONTEXT, ERROR, HIT, LINKS, MALICIOUS, MISS, SUSPICIOUS, Echo, Finding, Reason
@@ -105,6 +107,17 @@ def _ranked(echoes: list[Echo], attribute: str, limit: int) -> list[str]:
     return [shown[key] for key, _ in counts.most_common(limit)]
 
 
+def _reports(echoes: list[Echo]) -> list[dict[str, str]]:
+    """What has been written about this, newest first. Undated references come last."""
+    found: dict[str, dict[str, str]] = {}
+    for echo in echoes:
+        for report in echo.reports:
+            date = report.get("date", "")
+            title = iso_dates(report["title"], near=date)
+            found.setdefault(title.lower(), {**report, "title": title, "date": date, "source": echo.source})
+    return sorted(found.values(), key=lambda r: r["date"], reverse=True)[:8]
+
+
 def _summary(finding: Finding, echoes: list[Echo]) -> str:
     noun = {"file": "file", "ip": "address", "domain": "domain", "url": "URL"}[finding.kind]
     asked = [e for e in echoes if e.source not in CONTEXT]
@@ -162,11 +175,6 @@ def _leads(finding: Finding, echoes: list[Echo]) -> list[str]:
             out.append("The file is signed. Hunt for other files from the same signer.")
         if finding.facts.get("imphash") and bad:
             out.append(f"Find siblings: hashbat hunt imphash:{finding.facts['imphash']}")
-        exploited = [c["id"] for c in finding.cves if c["exploited"]]
-        if exploited and bad:
-            out.append(f"Patch {', '.join(exploited[:3])} first. CISA says attackers already use it.")
-        elif finding.cves and bad:
-            out.append(f"Confirm patching for {', '.join(c['id'] for c in finding.cves[:3])}.")
     else:
         if "popular" in finding.flags:
             out.append("Popular sites host attacker content too. If you have the full URL, check that instead.")
@@ -183,6 +191,53 @@ def _leads(finding: Finding, echoes: list[Echo]) -> list[str]:
     if any(e.state == ERROR for e in echoes) and not bad:
         out.append("Some sources failed. Run it again before relying on this result.")
     return out
+
+
+def _context(finding: Finding) -> list[str]:
+    """Background that may matter to the case. Whether it does is the analyst's call."""
+    if finding.kind != "file" or finding.rating not in ("malicious", "suspicious"):
+        return []
+    out = []
+    for cve in finding.cves[:3]:
+        known = "CISA's KEV catalogue lists it as exploited in the wild" if cve["exploited"] else ""
+        likely = f"EPSS puts exploitation within 30 days at {cve['epss']:.0%}" if (cve["epss"] or 0) >= 0.1 else ""
+        if known or likely:
+            out.append(
+                f"{cve['id']} comes from {cve['origin']}. {known or likely}. "
+                "It only matters here if the affected systems lack the fix."
+            )
+    return out
+
+
+def _attribution(finding: Finding) -> list[dict[str, str]]:
+    """Every threat group tied to this, and on what grounds. None of it was observed in the file."""
+    grounds: dict[str, list[str]] = {}
+    for family in finding.families:
+        for actor in family.actors:
+            named = f"named by {', '.join(family.sources)}"
+            grounds.setdefault(actor, []).append(
+                f"derived from the family: Malpedia links {family.name} ({named}) to this group"
+            )
+    for actor in finding.actors:
+        same = next((known for known in grounds if known.lower() == actor.lower()), actor)
+        grounds.setdefault(same, []).append(f"named in reports on {', '.join(finding.origins['actors'][actor])}")
+    return [{"actor": actor, "basis": "; ".join(basis)} for actor, basis in grounds.items()]
+
+
+def _origins(echoes: list[Echo], attribute: str, values: Iterable[str]) -> dict[str, list[str]]:
+    """Which sources stand behind each value of a merged field."""
+    held = [(e.source, {str(v).strip().lower() for v in getattr(e, attribute)}) for e in echoes]
+    return {value: [source for source, items in held if value.lower() in items] for value in values}
+
+
+def _cve_origin(cve: str, echoes: list[Echo]) -> str:
+    """Where a CVE was mentioned, such as 'a tag on filescan'."""
+    where = [
+        f"a tag on {e.source}" if cve.lower() in {t.lower() for t in e.tags} else f"a report or rule on {e.source}"
+        for e in echoes
+        if cve in e.cves
+    ]
+    return " and ".join(where)
 
 
 def _pivots(finding: Finding) -> dict[str, str]:
@@ -230,9 +285,12 @@ def conclude(
     )
     finding.score, finding.rating, finding.reasons, finding.flags = weigh(echoes, sources)
 
+    stated: dict[str, list[str]] = {}
     for echo in by_trust:  # the most trusted source to state a fact wins
         for key, value in echo.facts.items():
-            finding.facts.setdefault(key, value)
+            if key not in finding.facts:
+                finding.facts[key] = value
+                stated[key] = [echo.source]
         for technique, label in echo.techniques.items():
             finding.techniques[technique] = finding.techniques.get(technique) or label
         if echo.detections:
@@ -249,12 +307,16 @@ def conclude(
         for t in _ranked(by_trust, "tags", 60)
         if not (key := book.find(t)) or book.describe(key).get("name") in agreed
     ][:20]
-    finding.names = _ranked(by_trust, "names", 15)
+    names = _ranked(by_trust, "names", 30)
+    finding.names = [n for n in names if "://" not in n][:15]
+    finding.urls = [n for n in names if "://" in n][:15]
     finding.actors = [a for a in _ranked(by_trust, "actors", 30) if book.is_actor(a)][:8]
     finding.yara = _ranked(by_trust, "yara", 25)
     finding.cves = (cves or CveBook(None, {})).rank(_ranked(by_trust, "cves", 25))[:12]
     finding.engines = {vendor: name for echo in reversed(by_trust) for vendor, name in echo.engines.items()}
-    finding.reports = list({r["link"]: r for echo in by_trust for r in echo.reports}.values())[:8]
+    for cve in finding.cves:
+        cve["origin"] = _cve_origin(cve["id"], by_trust)
+    finding.reports = _reports(by_trust)
     seen = set()
     for item in sorted((n for e in by_trust for n in e.network), key=lambda n: LINKS.index(n["kind"])):
         if item["value"] not in seen and item["value"] != finding.query:
@@ -263,9 +325,35 @@ def conclude(
     finding.network = finding.network[:40]
 
     today = datetime.now(UTC).strftime("%Y-%m-%d")
-    finding.first_seen = min((e.first_seen for e in by_trust if "1990" < e.first_seen <= today), default="")
-    finding.last_seen = max((e.last_seen for e in by_trust if "1990" < e.last_seen <= today), default="")
+
+    def bound(attribute: str, choose: Callable[..., tuple[str, str]]) -> str:
+        """Earliest or latest credible day, or failing that the text some source gave."""
+        given = [(value, e.source) for e in by_trust if (value := getattr(e, attribute))]
+        credible = [pair for pair in given if is_iso(pair[0]) and "1990" < pair[0] <= today]
+        odd = [pair for pair in given if not is_iso(pair[0])]
+        value, source = choose(credible) if credible else odd[0] if odd else ("", "")
+        if source:
+            finding.origins["seen"][attribute] = [source]
+        return value
+
+    finding.origins = {
+        "facts": stated,
+        "seen": {},
+        "names": _origins(by_trust, "names", finding.names),
+        "urls": _origins(by_trust, "names", finding.urls),
+        "network": {
+            n["value"]: [e.source for e in by_trust if any(o["value"] == n["value"] for o in e.network)]
+            for n in finding.network
+        },
+        **{
+            field: _origins(by_trust, field, getattr(finding, field))
+            for field in ("tags", "actors", "yara", "techniques")
+        },
+    }
+    finding.first_seen, finding.last_seen = bound("first_seen", min), bound("last_seen", max)
+    finding.attribution = _attribution(finding)
     finding.summary = _summary(finding, echoes)
     finding.leads = _leads(finding, echoes)
+    finding.context = _context(finding)
     finding.pivots = _pivots(finding)
     return finding

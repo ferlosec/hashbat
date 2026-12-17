@@ -11,7 +11,7 @@ from pathlib import Path
 
 from .models import CONTEXT, HIT, MISS, Echo, Finding
 
-SCHEMA = 2  # bump when Echo changes meaning; old rows are then dropped
+SCHEMA = 3  # bump when Echo changes meaning; old rows are then dropped
 
 
 class Cache:

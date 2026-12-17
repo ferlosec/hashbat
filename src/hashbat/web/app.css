@@ -37,8 +37,8 @@ body {
   font: 15px/1.55 system-ui, "Segoe UI", sans-serif;
 }
 header, main { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
-header { display: flex; align-items: center; gap: 20px; padding-top: 32px; padding-bottom: 28px; }
-header img { flex: none; image-rendering: pixelated; }
+header { padding-top: 32px; padding-bottom: 28px; }
+header img { display: block; width: 222px; height: 60px; margin-bottom: 14px; image-rendering: pixelated; }
 h1 { margin: 0; font: 700 26px/1.1 var(--mono); letter-spacing: -.02em; }
 header p { margin: 4px 0 0; color: var(--soft); }
 

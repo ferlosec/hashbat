@@ -10,11 +10,12 @@ from typing import Any
 from urllib.parse import quote
 
 from ..config import Config
+from ..dates import day, seen
 from ..models import BENIGN, MALICIOUS, NEUTRAL, SUSPICIOUS, Echo
 from ..net import Client, NotFound
 from ..targets import classify, host_of, registered_domain
 from .abusech import AbuseCh
-from .base import Dataset, Source, cves, day, facts, uniq
+from .base import Dataset, Source, cves, facts, uniq
 from .community import Maltiverse, Otx
 
 NEW_DOMAIN_DAYS = 30
@@ -194,7 +195,7 @@ class GreyNoise(Source):
             headline=text,
             link=f"https://viz.greynoise.io/ip/{value}",
             flags=["known-service"] if hit.get("riot") else ["scanner"],
-            last_seen=day(hit.get("last_seen")),
+            last_seen=seen(hit.get("last_seen")),
         )
 
 
@@ -260,8 +261,8 @@ class Feodo(Source):
             link=f"https://feodotracker.abuse.ch/browse/host/{value}/",
             families={row["malware"]: 1.0},
             flags=["c2-server"],
-            first_seen=day(row.get("first_seen")),
-            last_seen=day(row.get("last_online")),
+            first_seen=seen(row.get("first_seen")),
+            last_seen=seen(row.get("last_online")),
         )
 
 
@@ -355,6 +356,7 @@ class UrlScan(Source):
                 {
                     "title": "Scan of " + str((r.get("task") or {}).get("url", ""))[:100].replace("http", "hxxp", 1),
                     "link": f"https://urlscan.io/result/{r['_id']}/",
+                    "date": day((r.get("task") or {}).get("time")),
                 }
                 for r in rows[:2]
                 if r.get("_id")
@@ -395,7 +397,7 @@ class AbuseIpDb(Source):
             link=f"https://www.abuseipdb.com/check/{value}",
             flags=["tor-exit"] if hit.get("isTor") else [],
             facts=facts(country=hit.get("countryCode"), as_name=hit.get("isp"), usage=hit.get("usageType")),
-            last_seen=day(hit.get("lastReportedAt")),
+            last_seen=seen(hit.get("lastReportedAt")),
         )
 
 
@@ -457,7 +459,7 @@ class MaltiverseHost(Maltiverse):
                 for r in (hit.get("resolved_ip") or [])[:8]
                 if r.get("ip_addr")
             ],
-            last_seen=day(hit.get("modification_time")),
+            last_seen=seen(hit.get("modification_time")),
         )
 
 
@@ -531,7 +533,7 @@ class UrlHausHost(AbuseCh):
             flags=["live-delivery"] if live else [],
             network=[{"kind": "delivery", "value": u["url"]} for u in urls[:15] if u.get("url") and u["url"] != value]
             + [{"kind": "sample", "value": p["response_sha256"]} for p in payloads[:10] if p.get("response_sha256")],
-            first_seen=day(hit.get("firstseen") or hit.get("date_added")),
+            first_seen=seen(hit.get("firstseen") or hit.get("date_added")),
         )
 
 

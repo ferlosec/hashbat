@@ -6,9 +6,10 @@ import re
 from typing import Any, ClassVar
 
 from ..config import Config
+from ..dates import day, seen
 from ..models import BENIGN, MALICIOUS, NEUTRAL, SUSPICIOUS, Echo
 from ..net import Client, NotFound
-from .base import Dataset, Source, cves, day, digests, facts, instance_name, uniq
+from .base import Dataset, Source, cves, digests, facts, instance_name, uniq
 
 
 class Hashlookup(Source):
@@ -154,7 +155,7 @@ class _AbusableFiles(Source):
             techniques={technique: ""} if technique else {},
             cves=entry["cves"],
             reports=[{"title": r, "link": r} for r in entry["resources"]],
-            first_seen=day(entry["created"]),
+            first_seen=seen(entry["created"]),
         )
 
 
