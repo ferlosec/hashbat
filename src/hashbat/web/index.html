@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hashbat</title>
+<link rel="icon" href="/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/app.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<header>
+  <img src="/logo.svg" alt="" width="148" height="40">
+  <div>
+    <h1>hashbat</h1>
+    <p id="ready">Connecting…</p>
+  </div>
+</header>
+
+<main>
+  <form id="ask">
+    <label for="text">Paste hashes, a log, or a whole report. Every hash in it gets checked.</label>
+    <textarea id="text" rows="4" spellcheck="false" autocomplete="off" required></textarea>
+    <div class="bar">
+      <button type="submit" id="go">Check</button>
+      <label class="tick"><input type="checkbox" id="iocs" checked> IPs, domains and URLs too</label>
+      <span id="save" hidden>
+        <select id="format" aria-label="Export format"></select>
+        <button type="button" id="export" class="quiet">Export</button>
+      </span>
+      <p id="status" role="status"></p>
+    </div>
+  </form>
+
+  <p id="key" hidden>Each bar is one source. Taller means surer, a flat bar has never seen it, and stripes mean no answer.</p>
+  <section id="results" aria-label="Results"></section>
+
+  <details id="sources">
+    <summary>Sources</summary>
+    <h3>Files</h3>
+    <ul id="files"></ul>
+    <h3>Hosts</h3>
+    <ul id="hosts"></ul>
+  </details>
+</main>
+</body>
+</html>

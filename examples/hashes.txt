@@ -1,0 +1,8 @@
+# Any text works: one hash per line, CSV, logs, a pasted report. The rest of the line becomes the comment.
+WannaCry ransomware; ed01ebfbc9eb5bbea545af4d01bf5f1071661840480439c6e5babe8e080e41aa
+NotPetya wiper, 027cc450ef5f8c5f653329641ec1fed91f694e0d229928963b30f6b0d7d3a745
+Emotet loader: 1585ad28f7d1e0ca696e6c6c2f1d008a
+RTCore64.sys driver from MSI Afterburner | 01aa278b07b58dc46c84bd0b1b5c8e9ee4e62ea0bf7a695862444af32e87f1fd
+Windows update manifest 8ED4B4ED952526D89899E723F3488DE4
+Never published 2747a9b1ccfc803e7320cfcbf89c9c5124347741
+Empty file d41d8cd98f00b204e9800998ecf8427e

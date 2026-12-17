@@ -1,0 +1,86 @@
+"""The mark: a hash and a bat, drawn as pixels so terminal, web and logo all match."""
+
+from __future__ import annotations
+
+from rich.text import Text
+
+HASH = (
+    "..##..##..",
+    "..##..##..",
+    "##########",
+    "##########",
+    "..##..##..",
+    "..##..##..",
+    "##########",
+    "##########",
+    "..##..##..",
+    "..##..##..",
+)
+
+# 'o' marks the eyes
+BAT = (
+    "..........#...#..........",
+    "...#......##.##......#...",
+    "..##......#####......##..",
+    ".####....##o#o##....####.",
+    ".#######################.",
+    "#########################",
+    "####.###.#######.###.####",
+    "##...##...#####...##...##",
+    "#.....#....###....#.....#",
+    "............#............",
+)
+
+AMBER = "#f5b83d"
+WING = "#8f9bb3"
+
+
+def _blocks(rows: tuple[str, ...], ink: str, eye: str) -> list[Text]:
+    """Pack two pixel rows into each text row with half blocks."""
+    colour = {"#": ink, "o": eye}
+    lines = []
+    for top, bottom in zip(rows[::2], rows[1::2], strict=True):
+        line = Text()
+        for a, b in zip(top, bottom, strict=True):
+            up, down = colour.get(a), colour.get(b)
+            if up and down:
+                line.append("█" if up == down else "▀", style=up if up == down else f"{up} on {down}")
+            elif up or down:
+                line.append("▀" if up else "▄", style=up or down)
+            else:
+                line.append(" ")
+        lines.append(line)
+    return lines
+
+
+def banner(version: str, note: str) -> Text:
+    words = (
+        Text(),
+        Text("hashbat", style="bold") + Text(f" {version}", style="dim"),
+        Text("ping the dark, read the echoes"),
+        Text(note, style="dim"),
+        Text(),
+    )
+    out = Text()
+    for mark, bat, text in zip(_blocks(HASH, AMBER, AMBER), _blocks(BAT, WING, AMBER), words, strict=True):
+        out.append_text(Text("  ") + mark + Text("  ") + bat + Text("   ") + text + Text("\n"))
+    return out
+
+
+def svg(pixel: int = 12, ink: str = AMBER, wing: str = WING) -> str:
+    """The same mark as a standalone SVG."""
+    gap = 2
+    width = (len(HASH[0]) + gap + len(BAT[0])) * pixel
+    rects = []
+    for rows, shift, body in ((HASH, 0, ink), (BAT, len(HASH[0]) + gap, wing)):
+        for y, row in enumerate(rows):
+            for x, cell in enumerate(row):
+                if cell != ".":
+                    rects.append(
+                        f'<rect x="{(x + shift) * pixel}" y="{y * pixel}" width="{pixel}" height="{pixel}" '
+                        f'fill="{ink if cell == "o" else body}"/>'
+                    )
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {len(BAT) * pixel}" '
+        f'shape-rendering="crispEdges" role="img" aria-label="hashbat">' + "".join(rects) + "</svg>\n"
+    )
