@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.2
+
+- Checks take file hashes only, on the command line, in files, at the prompt and on the web page.
+  IPs, domains and URLs have their own command, `hashbat hosts`. This replaces `--iocs`.
+- `hashbat` on its own prompts for a SHA-256, SHA-1 or MD5 hash, says what is wrong with an
+  invalid one, and asks again. A pasted list, log or report is checked as one batch.
+- The web page always opens with an empty box and explains invalid input the same way.
+
 ## 0.1.1
 
 - Output fits narrow terminals. Hashes and URLs are never broken across lines.

@@ -116,13 +116,6 @@ function card(f, open) {
   const network = f.network.slice(0, 12).map((n) => el("li", {},
     el("small", {}, `${LINKS[n.kind]} `), el("code", {}, n.kind === "sample" ? n.value : defang(n.value)), " ",
     el("small", {}, via(f, "network", [n.value]))));
-  const related = el("div", {}, list(network));
-  if (f.trails.length) {
-    const button = el("button", { type: "button", className: "quiet", textContent: `Check ${f.trails.length} of these` });
-    button.addEventListener("click", () => { button.disabled = true; check(f.trails); });
-    related.append(button);
-  }
-
   const columns = el("div", { className: "cols" },
     why.length ? block("Why this score", list(why, "why")) : null,
     block(f.kind === "file" ? "File" : "Host", facts(f)),
@@ -130,7 +123,7 @@ function card(f, open) {
     actors.length ? block("Threat actors", list(actors)) : null,
     f.context.length ? block("Context", list(f.context)) : null,
     f.leads.length ? block("Next steps", list(f.leads)) : null,
-    network.length ? block("Related", related) : null,
+    network.length ? block("Related", list(network)) : null,
     f.reports.length ? block("Reports", list(reports)) : null,
     failed.length ? block("Did not answer", list(failed.map((e) => `${titles[e.source] || e.source}: ${e.headline}`))) : null,
     block("Open elsewhere", list(Object.entries(f.pivots).map(([name, href]) => link(href, name)), "inline")));
@@ -192,10 +185,11 @@ async function run(event) {
   $("results").replaceChildren();
   findings = [];
   try {
-    const { targets, dropped } = await api(`/api/extract${$("iocs").checked ? "?iocs=1" : ""}`,
+    const { targets, dropped, problem } = await api("/api/extract",
       { method: "POST", body: $("text").value });
     if (!targets.length) {
-      status.textContent = "Nothing to check in that text.";
+      status.textContent = problem;
+      $("text").focus();
       return;
     }
     await check(targets);
@@ -223,6 +217,11 @@ async function save() {
 async function start() {
   $("ask").addEventListener("submit", run);
   $("export").addEventListener("click", save);
+  // Browsers like to bring back what was typed last time. Always open empty.
+  addEventListener("pageshow", () => {
+    $("text").value = "";
+    $("text").focus();
+  });
   $("text").addEventListener("keydown", (e) => {
     if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) $("ask").requestSubmit();
   });
@@ -232,7 +231,7 @@ async function start() {
     const ready = new Set(sources.filter((s) => s.ready).map((s) => s.name));
     $("ready").textContent = `${ready.size} of ${Object.keys(titles).length} sources ready`;
     for (const s of sources) {
-      $(s.side).append(el("li", { ready: s.ready }, el("b", {}, s.title),
+      $("files").append(el("li", { ready: s.ready }, el("b", {}, s.title),
         el("span", {}, s.ready ? s.about : `${s.about}. Needs a key.`)));
     }
     $("format").append(...formats.map((f) => el("option", { value: f.suffix }, `${f.suffix.slice(1)}, ${f.about}`)));

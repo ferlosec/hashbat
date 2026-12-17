@@ -23,10 +23,10 @@ from rich.console import Console
 from rich.text import Text
 
 from . import __version__, art
-from .engine import Engine, trails
+from .engine import Engine
 from .export import FORMATS
 from .models import Finding
-from .targets import extract
+from .targets import complaint, extract
 
 MAX_BODY = 1_000_000
 MAX_TARGETS = 500
@@ -108,23 +108,17 @@ class Handler(BaseHTTPRequestHandler):
         if not self._allowed():
             return self._json(403, {"error": "missing or wrong token"})
         if path == "/api/sources":
-            sides = (("files", self.engine.sources), ("hosts", self.engine.host_sources))
-            rows = [
-                {"name": s.name, "title": s.title, "about": s.about, "ready": s.ready, "side": side}
-                for side, sources in sides
-                for s in sources
-            ]
+            rows = [{"name": s.name, "title": s.title, "about": s.about, "ready": s.ready} for s in self.engine.sources]
             formats = [{"suffix": suffix, "about": about} for suffix, (_, about) in FORMATS.items()]
             return self._json(200, {"version": __version__, "sources": rows, "formats": formats})
         if path == "/api/check":
             asked = parse_qs(address.query).get("value", [""])[0]
-            targets = list(extract([asked], hosts=True, sure=True))
+            targets = list(extract([asked]))
             if len(targets) != 1:
-                return self._json(400, {"error": "expected one hash, IP address, domain or URL"})
+                return self._json(400, {"error": "expected one SHA-256, SHA-1 or MD5 hash"})
             finding = self.engine.check(targets[0])
             self._keep(finding)
-            related = [{"value": t.value, "comment": t.comment} for t in trails(finding)]
-            return self._json(200, {**finding.to_dict(), "trails": related})
+            return self._json(200, finding.to_dict())
         return self._json(404, {"error": "not found"})
 
     def _keep(self, finding: Finding) -> None:
@@ -135,7 +129,7 @@ class Handler(BaseHTTPRequestHandler):
                 del self.recent[next(iter(self.recent))]
 
     def do_POST(self) -> None:
-        """/api/extract finds indicators in text, /api/export writes checked ones in another format."""
+        """/api/extract finds hashes in text, /api/export writes checked ones in another format."""
         if not self._allowed():
             return self._json(403, {"error": "missing or wrong token"})
         try:
@@ -150,15 +144,14 @@ class Handler(BaseHTTPRequestHandler):
             return self._export(text)
         if address.path != "/api/extract":
             return self._json(404, {"error": "not found"})
-        lines = text.splitlines()
-        # A lone word is meant as an indicator, so take it literally.
-        lone = len(text.split()) == 1
-        targets = list(extract(lines, hosts=lone or "iocs" in parse_qs(address.query), sure=lone))
+        targets = list(extract(text.splitlines()))
+        problem = complaint(text) if len(text.split()) == 1 else "no SHA-256, SHA-1 or MD5 hash in that text."
         return self._json(
             200,
             {
                 "targets": [{"value": t.value, "comment": t.comment} for t in targets[:MAX_TARGETS]],
                 "dropped": max(0, len(targets) - MAX_TARGETS),
+                "problem": "" if targets else problem[0].upper() + problem[1:],
             },
         )
 
@@ -187,8 +180,9 @@ def make_server(engine: Engine, host: str, port: int, token: str = "") -> Thread
 
 def run(engine: Engine, host: str, port: int, out: Console) -> int:
     server = make_server(engine, host, port)
+    side = engine.side(hosts=False)
     token = server.RequestHandlerClass.token  # type: ignore[attr-defined]
-    out.print(art.banner(__version__, f"{len(engine.active)} of {len(engine.names)} sources ready", out.width))
+    out.print(art.banner(__version__, f"{sum(side.values())} of {len(side)} sources ready", out.width))
     url = f"http://{host}:{server.server_address[1]}/" + (f"#token={token}" if token else "")
     out.print(Text(f"  Open {url}\n  Press Ctrl-C to stop."), soft_wrap=True)
     if token:

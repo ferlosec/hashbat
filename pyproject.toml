@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "hashbat"
-description = "Check hashes, IPs, domains and URLs against 34 threat-intelligence sources, with one explained verdict."
+description = "Online checker for file hashes: many threat-intelligence sources, one explained verdict."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"

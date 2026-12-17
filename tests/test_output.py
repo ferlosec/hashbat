@@ -118,8 +118,10 @@ def test_server(serve):
     assert json.loads(call("GET", f"/api/check?value={MD5}")[1])["score"] == 90
     assert call("GET", "/api/check?value=xyz")[0] == 400 and call("GET", "/../config.py")[0] == 404
     assert json.loads(call("POST", "/api/extract", f"a {MD5}")[1])["targets"] == [{"value": MD5, "comment": "a"}]
-    lone = json.loads(call("POST", "/api/extract", "evil.com")[1])["targets"]
-    assert lone == [{"value": "evil.com", "comment": ""}]
+    host = json.loads(call("POST", "/api/extract", "evil.com")[1])
+    assert host["targets"] == [] and "not a valid SHA-256" in host["problem"]
+    assert call("GET", "/api/check?value=evil.com")[0] == 400
+    assert "has 31 characters" in json.loads(call("POST", "/api/extract", MD5[:-1])[1])["problem"]
     body = json.dumps({"format": ".txt", "items": [{"value": MD5}, {"value": "never-checked"}]})
     assert call("POST", "/api/export", body)[1].decode().split() == [MD5]
     assert call("POST", "/api/export", "{}")[0] == 400

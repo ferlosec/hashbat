@@ -1,27 +1,26 @@
 <p align="center">
   <img src="docs/images/logo.svg" width="420" alt="hashbat: a hash sign and a bat"><br>
   <b>hashbat</b><br>
-  Online checker for hashes, IPs, domains and URLs<br>
+  Online checker for file hashes<br>
   <i>ping the dark, read the echoes</i>
 </p>
 
 ## What is hashbat?
 
-hashbat takes a hash, an IP address, a domain, a URL or a whole incident report, asks many
-threat-intelligence services about it at once, and gives you one verdict per indicator. Every
+hashbat takes SHA-256, SHA-1 and MD5 hashes, or any text that contains them, asks many
+threat-intelligence services about each one at once, and gives you one verdict per file. Every
 claim in the output names the source it came from.
 
-It queries 34 services. Those in **bold** work without an API key.
+It knows 24 sources for files. Those in **bold** work without an API key.
 
 | | |
 |---|---|
 | Antivirus | [VirusTotal](https://www.virustotal.com), [Kaspersky OpenTIP](https://opentip.kaspersky.com), [MetaDefender](https://metadefender.com), [PolySwarm](https://polyswarm.network), **[Team Cymru MHR](https://hash.cymru.com)** |
 | Malware feeds | [MalwareBazaar](https://bazaar.abuse.ch), [ThreatFox](https://threatfox.abuse.ch), [URLhaus](https://urlhaus.abuse.ch), [YARAify](https://yaraify.abuse.ch), **[Feodo Tracker](https://feodotracker.abuse.ch)** |
 | Sandboxes | [Hybrid Analysis](https://hybrid-analysis.com), [Triage](https://tria.ge), [Joe Sandbox](https://www.joesandbox.com), [Intezer](https://analyze.intezer.com), **[FileScan.IO](https://www.filescan.io)** |
-| Community | **[AlienVault OTX](https://otx.alienvault.com)**, **[Maltiverse](https://maltiverse.com)**, [Valhalla](https://valhalla.nextron-systems.com) |
+| Community | **[AlienVault OTX](https://otx.alienvault.com)**, **[Maltiverse](https://maltiverse.com)**, **[urlscan.io](https://urlscan.io)**, [Valhalla](https://valhalla.nextron-systems.com) |
 | Repositories | [MalShare](https://malshare.com), [VirusShare](https://virusshare.com), [MWDB](https://mwdb.cert.pl) |
 | Known files | **[CIRCL hashlookup](https://hashlookup.circl.lu)**, **[LOLDrivers](https://www.loldrivers.io)**, **[Bootloaders.io](https://www.bootloaders.io)** |
-| Hosts | **[GreyNoise](https://www.greynoise.io)**, **[Shodan InternetDB](https://internetdb.shodan.io)**, **[SANS ISC DShield](https://isc.sans.edu)**, **[Spamhaus DROP](https://www.spamhaus.org/blocklists/do-not-route-or-peer/)**, **[urlscan.io](https://urlscan.io)**, [AbuseIPDB](https://www.abuseipdb.com), **RDAP**, **DNS**, **Team Cymru ASN**, **Tor exit list** |
 
 You can also connect your own MISP, CAPE and hashlookup servers. Family names and their links
 to threat groups come from Malpedia, and CVE urgency from CISA KEV and EPSS. Weights and
@@ -41,7 +40,7 @@ Default mode, reading indicators from a file:
    pipx install git+https://github.com/ferlosec/hashbat
    ```
 
-2. Check something. No key is needed for this.
+2. Check a hash. No key is needed for this. Run `hashbat` alone and it prompts you for one.
 
    ```bash
    hashbat ed01ebfbc9eb5bbea545af4d01bf5f1071661840480439c6e5babe8e080e41aa
@@ -59,19 +58,20 @@ Default mode, reading indicators from a file:
    ```bash
    git clone https://github.com/ferlosec/hashbat && cd hashbat
    hashbat -f examples/hashes.txt
-   hashbat -f examples/report.txt --iocs
+   hashbat -f examples/report.txt
    ```
 
 ## Modes
 
 | Command | What it does |
 |---|---|
-| `hashbat <indicator>` or `-f`, `-s` | Check indicators, a text file or a folder of samples |
-| `hashbat` | Ask for indicators until you press Ctrl-D |
+| `hashbat <hash>` or `-f`, `-s` | Check hashes, a text file or a folder of samples |
+| `hashbat` | Prompt for a hash, or a pasted list, log or report. Then ask for the next one until you type `exit` |
 | `hashbat hunt <query>` | Find samples and C2s by family, rule, threat group, ATT&CK technique or imphash |
 | `hashbat retrohunt <id>` | Triage the matches of a VirusTotal retrohunt |
 | `hashbat watch -f <file>` | Check again later and report what changed |
-| `hashbat history <indicator>` | Show how a rating moved over time |
+| `hashbat hosts <ip, domain or URL>` | The same check for hosts, see [below](#checking-hosts) |
+| `hashbat history <hash>` | Show how a rating moved over time |
 | `hashbat fetch <hash>` | Download a sample, still locked in its archive |
 | `hashbat serve` | Run the web interface and JSON API |
 | `hashbat sources`, `quota`, `cache`, `init` | Look after keys, limits and stored answers |
@@ -79,11 +79,11 @@ Default mode, reading indicators from a file:
 ## Typical command lines
 
 ```bash
-# A mix of indicators, defanged or not
-hashbat <hash> 45.9.148.3 evil[.]com
+# One or more hashes
+hashbat <hash> <hash>
 
-# Every hash in a log, CSV or report. Add --iocs for IPs, domains and URLs
-hashbat -f incident.log --iocs
+# Every hash in a log, CSV or report. The rest of each line becomes its comment
+hashbat -f incident.log
 
 # A folder of samples. Only their hashes are sent
 hashbat -s ~/malware/case34
@@ -119,11 +119,10 @@ hashbat watch -f open-cases.txt --every 6h --webhook https://hooks.example.org/â
 - C2 hosts, delivery URLs and other related indicators, defanged
 - CVEs, where each was mentioned, and whether CISA lists it as exploited
 - Recent reports, newest first
-- For hosts: network owner, open ports, registrar, age, Tor and scanner status
 - What changed since your last check
 - Sources that failed, so a gap never looks like a clean result
 
-Across a batch it points out shared imphashes, signers, C2s, registrars, CVEs and families.
+Across a batch it points out shared imphashes, signers, C2s, CVEs and families.
 All dates are shown as YYYY-MM-DD. A date that could be read two ways stays as it was written.
 
 Hashes and URLs are never broken across lines, so they copy cleanly even in a narrow window.
@@ -137,7 +136,6 @@ Hashes and URLs are never broken across lines, so they copy cleanly even in a na
 | `LIVE DELIVERY URL` | A download link for the file still works |
 | `signed`, `REVOKED CERT`, `expired cert`, `BAD SIGNATURE` | State of the code signature |
 | `known software`, `trusted vendor file` | Listed as ordinary software |
-| `Tor exit`, `scanner`, `C2 SERVER`, `NEW DOMAIN`, `popular site` | Facts about a host |
 
 ### Ratings
 
@@ -158,29 +156,27 @@ A score is a summary of what others have reported. It is not an analysis of the 
 
 Output of `hashbat check -h`. Every other command has its own `-h`.
 
-    usage: hashbat check [-h] [-f FILE] [-s PATH] [--iocs] [--dups] [-o FILE]
-                         [--append] [--json] [-v] [--sort {score,family,comment,seen}]
+    usage: hashbat check [-h] [-s PATH] [-f FILE] [--dups] [-o FILE] [--append]
+                         [--json] [-v] [--sort {score,family,comment,seen}]
                          [--limit N] [-j N] [--fail-on {suspicious,malicious}]
                          [--follow [N]] [--vt-comment TEXT] [--vt-rescan] [-c FILE]
                          [--only A,B] [--skip A,B] [--deep] [--wait-quota]
                          [--cache FILE] [--no-cache] [--refresh] [--debug]
-                         [--only-resolving] [--ping] [--fetch DIR]
-                         [INDICATOR ...]
+                         [HASH ...]
 
     positional arguments:
-      INDICATOR             hashes, IPs, domains, URLs, or text with hashes in it; -
-                            reads stdin
+      HASH                  SHA-256, SHA-1 or MD5, or text containing them; - reads
+                            stdin
 
     options:
       -h, --help            show this help message and exit
-
-    input:
-      -f, --file FILE       text, CSV or log file to pull indicators from (repeatable)
       -s, --samples PATH    hash, inspect and check local files, also inside ZIPs;
                             nothing is uploaded (repeatable)
-      --iocs                pull IPs, domains and URLs out of text too, not just
-                            hashes
-      --dups                keep repeated indicators
+
+    input:
+      -f, --file FILE       text, CSV or log file to search, whatever its layout
+                            (repeatable)
+      --dups                keep repeated entries
 
     results:
       -o, --output FILE     write results, by suffix: .csv .json .jsonl .md .html
@@ -192,8 +188,8 @@ Output of `hashbat check -h`. Every other command has its own `-h`.
       -v, --verbose         show everything, including links
       --sort {score,family,comment,seen}
                             order the results, which are then shown all at the end
-      --limit N             stop after N indicators
-      -j, --jobs N          indicators in flight at once (default 4)
+      --limit N             stop after N lookups
+      -j, --jobs N          lookups in flight at once (default 4)
       --fail-on {suspicious,malicious}
                             exit 3 if anything rates this or worse
 
@@ -216,11 +212,19 @@ Output of `hashbat check -h`. Every other command has its own `-h`.
       --refresh             ignore cached answers and store new ones
       --debug               log every request (keys are never logged)
 
-    hosts:
-      --only-resolving      drop domains and URLs that no longer resolve
-      --ping                ping each host. This contacts it from your network
-      --fetch DIR           download what each URL serves into DIR. This contacts the
-                            server from your network
+## Checking hosts
+
+File hashes are the main job. For the addresses that turn up next to them there is a separate
+command, with the same options and output:
+
+```bash
+hashbat hosts 45.9.148.3 evil[.]com
+hashbat hosts -f incident.log --only-resolving
+```
+
+It asks 16 sources, among them **[GreyNoise](https://www.greynoise.io)**, **[Shodan InternetDB](https://internetdb.shodan.io)**, **[SANS ISC DShield](https://isc.sans.edu)**, **[Spamhaus DROP](https://www.spamhaus.org/blocklists/do-not-route-or-peer/)**, **[urlscan.io](https://urlscan.io)**, [AbuseIPDB](https://www.abuseipdb.com), **RDAP**, **DNS**, **Team Cymru ASN**, **Tor exit list**.
+It shows the network owner, open ports, registrar, domain age, and whether the address is a
+Tor exit, a known scanner or a C2 server.
 
 ## Export formats
 
@@ -272,10 +276,10 @@ hashbat serve -p 8080
 
 | Request | Answer |
 |---|---|
-| `GET /api/check?value=<indicator>` | One finding as JSON, in the same form as `--json` |
+| `GET /api/check?value=<hash>` | One finding as JSON, in the same form as `--json` |
 | `GET /api/sources` | Sources and whether they are ready |
-| `POST /api/extract` | The indicators found in the text you send |
-| `POST /api/export` | Checked indicators in any export format |
+| `POST /api/extract` | The hashes found in the text you send |
+| `POST /api/export` | Checked hashes in any export format |
 
 On any address other than your own machine it asks for the token it prints at startup.
 
@@ -285,7 +289,7 @@ Every lookup tells the queried services what you are interested in. A few option
 further and contact the suspicious host itself or publish something. See
 [SECURITY.md](SECURITY.md) for which ones, and how to limit what leaves your machine.
 
-Answers are stored for 7 days, or 1 day if nobody knew the indicator. Use `--refresh` to ask again.
+Answers are stored for 7 days, or 1 day if nobody knew the hash. Use `--refresh` to ask again.
 
 ## Contributing
 

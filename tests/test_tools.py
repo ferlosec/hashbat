@@ -232,20 +232,46 @@ def test_sort_limit_and_follow(scored, capsys):
     assert cli.main([A, "--json", "--follow"]) == 0 and scored == [A, "45.9.148.3"]
 
 
-def test_iocs_need_asking_for_in_files(scored, tmp_path):
+def test_only_hashes_are_checked_unless_asked_for_hosts(scored, tmp_path, capsys):
     (tmp_path / "log.txt").write_text(f"{A} talked to evil[.]com\n")
     cli.main(["-f", "log.txt", "--json"])
     assert scored == [A]
     scored.clear()
-    cli.main(["-f", "log.txt", "--json", "--iocs"])
-    assert scored == [A, "evil.com"]
+    cli.main(["hosts", "-f", "log.txt", "--json"])
+    assert scored == ["evil.com"]
+    assert cli.main(["evil.com"]) == 2 and "not a valid SHA-256" in capsys.readouterr().err
+    assert cli.main(["hosts", A]) == 2 and "is a hash" in capsys.readouterr().err
 
 
-def test_prompt_session(scored, monkeypatch, capsys):
-    lines = iter(["not an indicator", f"{A}", "evil.com", "quit"])
+def type_in(monkeypatch, *lines, pasted=()):
+    """A terminal in which these lines are typed. `pasted` arrives together with the first."""
+    asked, lines, pasted = [], iter(lines), [list(pasted)]
     monkeypatch.setattr("sys.stdin", type("Tty", (io.StringIO,), {"isatty": lambda self: True})())
-    monkeypatch.setattr("rich.console.Console.input", lambda *_, **__: next(lines))
-    assert cli.main([]) == 0 and scored == [A, "evil.com"]
+    monkeypatch.setattr("rich.console.Console.input", lambda _, text, **__: asked.append(text) or next(lines))
+    monkeypatch.setattr(cli, "_pasted", lambda: pasted.pop() if pasted else [])
+    return asked
+
+
+def test_prompt_session(scored, monkeypatch):
+    type_in(monkeypatch, "not a hash", A, "evil.com", "quit")
+    assert cli.main([]) == 0 and scored == [A]
+
+
+def test_a_pasted_report_is_one_batch(scored, monkeypatch, capsys):
+    type_in(monkeypatch, "Incident 7", "exit", pasted=["", f"dropper {A}", "then a call to evil.com", f"{B} second"])
+    assert cli.main([]) == 0 and scored == [A, B]
+    shown = capsys.readouterr()
+    assert "1/2" in shown.out and "Try again" not in shown.err
+
+
+def test_prompt_starts_empty_and_explains_invalid_hashes(scored, monkeypatch, capsys):
+    asked = type_in(monkeypatch, "", A[:-1], "g" + A[1:], "hello", "exit")
+    assert cli.main([]) == 0 and scored == [] and len(asked) == 5
+    shown = capsys.readouterr()
+    assert "Enter a SHA-256, SHA-1 or MD5 hash" in shown.out
+    said = " ".join(shown.err.split())
+    assert f"That has {len(A) - 1} characters" in said and "it contains g" in said
+    assert "not a valid SHA-256, SHA-1 or MD5 hash" in said and "listening" not in said
 
 
 def test_watch_reports_only_changes(engine, monkeypatch):

@@ -6,6 +6,7 @@ import argparse
 import dataclasses
 import json
 import logging
+import select
 import sys
 import threading
 from collections.abc import Callable, Iterable, Iterator
@@ -28,19 +29,20 @@ from .correlate import clusters
 from .engine import Engine, trails
 from .models import ERROR, RATINGS, Echo, Finding
 from .net import NotFound, SourceError
-from .targets import Target, extract, host_of
+from .targets import Target, complaint, extract, host_of
 from .verdict import conclude
 
 TEST_FILE = "ed01ebfbc9eb5bbea545af4d01bf5f1071661840480439c6e5babe8e080e41aa"  # WannaCry, known nearly everywhere
 TEST_HOST = "8.8.8.8"
-NO_INDICATORS = "No MD5, SHA-1 or SHA-256 hashes found in the input. Add --iocs to also look for IPs, domains and URLs."
+NO_HASHES = "no SHA-256, SHA-1 or MD5 hashes found in the input"
+NO_HOSTS = "no IP addresses, domains or URLs found in the input"
 
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="hashbat",
-        description="Check file hashes, IPs, domains and URLs against many threat-intelligence sources at once.",
-        epilog="'check' is the default command, so 'hashbat <hash>' works. With no input it asks for indicators.",
+        description="Check file hashes against many threat-intelligence sources at once.",
+        epilog="'check' is the default command, so 'hashbat <hash>' works. With no input it prompts for a hash.",
     )
     parser.add_argument("--version", action="version", version=f"hashbat {__version__}")
     commands = parser.add_subparsers(dest="command", metavar="COMMAND")
@@ -79,10 +81,8 @@ def _parser() -> argparse.ArgumentParser:
         choices=("score", "family", "comment", "seen"),
         help="order the results, which are then shown all at the end",
     )
-    group.add_argument("--limit", type=int, default=0, metavar="N", help="stop after N indicators")
-    group.add_argument(
-        "-j", "--jobs", type=int, default=4, metavar="N", help="indicators in flight at once (default 4)"
-    )
+    group.add_argument("--limit", type=int, default=0, metavar="N", help="stop after N lookups")
+    group.add_argument("-j", "--jobs", type=int, default=4, metavar="N", help="lookups in flight at once (default 4)")
     group.add_argument("--fail-on", choices=("suspicious", "malicious"), help="exit 3 if anything rates this or worse")
     group = results.add_argument_group("going further")
     group.add_argument(
@@ -102,44 +102,38 @@ def _parser() -> argparse.ArgumentParser:
     group.add_argument("--vt-rescan", action="store_true", help="ask VirusTotal to scan each known file again")
 
     inputs = argparse.ArgumentParser(add_help=False)
-    inputs.add_argument(
-        "indicators",
-        nargs="*",
-        metavar="INDICATOR",
-        help="hashes, IPs, domains, URLs, or text with hashes in it; - reads stdin",
-    )
     group = inputs.add_argument_group("input")
     group.add_argument(
-        "-f",
-        "--file",
-        action="append",
-        default=[],
-        metavar="FILE",
-        help="text, CSV or log file to pull indicators from (repeatable)",
-    )
-    group.add_argument(
-        "-s",
-        "--samples",
-        action="append",
-        default=[],
-        metavar="PATH",
-        help="hash, inspect and check local files, also inside ZIPs; nothing is uploaded (repeatable)",
-    )
-    group.add_argument(
-        "--iocs", action="store_true", help="pull IPs, domains and URLs out of text too, not just hashes"
-    )
-    group.add_argument("--dups", action="store_true", help="keep repeated indicators")
+        "-f", "--file", action="append", default=[], metavar="FILE",
+        help="text, CSV or log file to search, whatever its layout (repeatable)",
+    )  # fmt: skip
+    group.add_argument("--dups", action="store_true", help="keep repeated entries")
 
-    check = commands.add_parser("check", parents=[inputs, results, common], help="look up indicators (the default)")
-    group = check.add_argument_group("hosts")
-    group.add_argument("--only-resolving", action="store_true", help="drop domains and URLs that no longer resolve")
-    group.add_argument("--ping", action="store_true", help="ping each host. This contacts it from your network")
-    group.add_argument(
+    samples = argparse.ArgumentParser(add_help=False)
+    samples.add_argument(
+        "indicators", nargs="*", metavar="HASH", help="SHA-256, SHA-1 or MD5, or text containing them; - reads stdin"
+    )
+    samples.add_argument(
+        "-s", "--samples", action="append", default=[], metavar="PATH",
+        help="hash, inspect and check local files, also inside ZIPs; nothing is uploaded (repeatable)",
+    )  # fmt: skip
+
+    check = commands.add_parser("check", parents=[samples, inputs, results, common], help="check hashes (the default)")
+    check.set_defaults(hosts=False, only_resolving=False, ping=False, fetch=None)
+
+    hosts = commands.add_parser("hosts", parents=[inputs, results, common], help="check IPs, domains and URLs instead")
+    hosts.add_argument(
+        "indicators", nargs="*", metavar="HOST", help="IP, domain or URL, or text containing them; - reads stdin"
+    )
+    hosts.add_argument("--only-resolving", action="store_true", help="drop domains and URLs that no longer resolve")
+    hosts.add_argument("--ping", action="store_true", help="ping each host. This contacts it from your network")
+    hosts.add_argument(
         "--fetch",
         metavar="DIR",
         type=Path,
         help="download what each URL serves into DIR. This contacts the server from your network",
     )
+    hosts.set_defaults(hosts=True, samples=[])
 
     hunt = commands.add_parser("hunt", parents=[results, common], help="find samples by family, rule, actor, imphash…")
     hunt.add_argument("query", help=hunting.HELP)
@@ -158,13 +152,16 @@ def _parser() -> argparse.ArgumentParser:
         "--live", action="store_true", help="allow URLs. This contacts the attacker's server from your network"
     )
 
-    again = commands.add_parser("watch", parents=[inputs, common], help="check again later and report what changed")
+    again = commands.add_parser(
+        "watch", parents=[samples, inputs, common], help="check again later and report what changed"
+    )
+    again.add_argument("--hosts", action="store_true", help="watch IPs, domains and URLs instead of hashes")
     again.add_argument("--every", type=watch.period, default="6h", metavar="TIME", help="30m, 6h, 1d (default 6h)")
     again.add_argument("--once", action="store_true", help="check once and exit, for cron")
     again.add_argument("--webhook", metavar="URL", help="Slack, Teams, Discord or Mattermost URL to report changes to")
 
-    history = commands.add_parser("history", parents=[common], help="how an indicator's rating moved over time")
-    history.add_argument("indicator")
+    history = commands.add_parser("history", parents=[common], help="how a rating moved over time")
+    history.add_argument("indicator", metavar="HASH", help="a hash, or a host you checked before")
 
     commands.add_parser("quota", parents=[common], help="show how much VirusTotal quota is left")
 
@@ -208,26 +205,38 @@ def _engine(args: argparse.Namespace) -> Engine:
     )
 
 
-def _ready(engine: Engine) -> str:
-    return f"{len(engine.active)} of {len(engine.names)} sources ready"
+def _ready(engine: Engine, hosts: bool = False) -> str:
+    side = engine.side(hosts)
+    return f"{sum(side.values())} of {len(side)} sources ready"
 
 
-def _collect(args: argparse.Namespace) -> list[Target]:
+def _find(lines: Iterable[str], hosts: bool, *, sure: bool = False, repeats: bool = False) -> list[Target]:
+    """Hashes in some text, or only its IPs, domains and URLs."""
+    found = extract(lines, hosts=hosts, sure=sure, repeats=repeats)
+    return [t for t in found if t.is_host == hosts]
+
+
+def _collect(args: argparse.Namespace, note: Callable[[str], None]) -> list[Target]:
     found: list[Target] = []
     typed = [i for i in args.indicators if i != "-"]
     for item in typed:
         # One word is meant as an indicator. A sentence is text to search.
-        found += extract([item], hosts=args.iocs or " " not in item, sure=" " not in item, repeats=args.dups)
+        here = _find([item], args.hosts, sure=" " not in item, repeats=args.dups)
+        if not here:
+            note(f"Skipped {item[:80]}: {complaint(item, hosts=args.hosts)}")
+        found += here
     for name in args.file:
         with open(name, encoding="utf-8", errors="replace") as handle:
-            found += extract(handle, hosts=args.iocs, repeats=args.dups)
+            found += _find(handle, args.hosts, repeats=args.dups)
     for name in args.samples:
         root = Path(name)
         if not root.exists():
             raise FileNotFoundError(2, "No such file or directory", name)
         found += localfile.scan(root)
     if "-" in args.indicators or not (typed or args.file or args.samples):
-        found += extract(sys.stdin, hosts=args.iocs, repeats=args.dups)
+        found += _find(sys.stdin, args.hosts, repeats=args.dups)
+    if not found:
+        raise ValueError(NO_HOSTS if args.hosts else NO_HASHES)
     return found if args.dups else list({t.value: t for t in reversed(found)}.values())[::-1]
 
 
@@ -388,7 +397,7 @@ class Batch:
                 self._print(finding, number, len(findings))
         if not self.args.json:
             render.wrap_up(self.out, findings, clusters(findings))
-        idle = [name for name, ready in engine.names.items() if not ready]
+        idle = [name for name, ready in engine.side(getattr(self.args, "hosts", False)).items() if not ready]
         if idle and self.chatty:
             self.out.print(
                 Text(f"  {len(idle)} more sources need a key: {', '.join(idle)}. Run 'hashbat init'.", "dim")
@@ -437,20 +446,38 @@ def _resolving(engine: Engine, targets: list[Target], note: Callable[[str], None
     return kept
 
 
+def _pasted() -> list[str]:
+    """Lines already waiting in the terminal, so a pasted list or log is read as one batch."""
+    lines: list[str] = []
+    try:
+        while select.select([sys.stdin], [], [], 0.05)[0] and (line := sys.stdin.readline()):
+            lines.append(line.strip())
+    except (OSError, ValueError):  # no such thing on this platform, for example the Windows console
+        pass
+    return lines
+
+
 def _prompt(batch: Batch, extra: Callable[[Finding], None] | None) -> int:
-    """Keep asking for indicators until the user has had enough."""
-    batch.out.print(Text("  Type or paste hashes, IPs, domains or URLs. Ctrl-D ends the session.\n", style="dim"))
+    """Ask for a hash, check it, and ask again until the user has had enough."""
+    hosts = batch.args.hosts
+    batch.out.print(f"  Enter {'an IP address, domain or URL' if hosts else 'a SHA-256, SHA-1 or MD5 hash'} to check.")
+    batch.out.print(Text("  You can paste many lines at once. Type exit to leave.\n", style="dim"))
     while not batch.interrupted:
         try:
-            line = batch.out.input("[bold #f5b83d]hashbat>[/] ").strip()
+            first = batch.out.input(f"[bold #f5b83d]{'host' if hosts else 'hash'}>[/] ").strip()
         except (EOFError, KeyboardInterrupt):
             batch.out.print()
             break
-        if line.lower() in ("exit", "quit"):
+        if first.lower() in ("exit", "quit"):
             break
-        targets = list(extract([line], hosts=True, sure=" " not in line))
-        if not targets and line:
-            batch.note("Nothing recognisable in that line.")
+        lines = [line for line in (first, *_pasted()) if line]
+        if not lines:
+            continue
+        targets = _find(lines, hosts, sure=all(" " not in line for line in lines))
+        if not targets:
+            reason = complaint(lines[0], hosts=hosts) if len(lines) == 1 else f"{NO_HOSTS if hosts else NO_HASHES}."
+            batch.note(f"{reason[0].upper()}{reason[1:]} Try again.")
+            continue
         found = batch.sweep(targets, extra)
         if batch.args.follow:
             batch.follow(found)
@@ -460,7 +487,7 @@ def _prompt(batch: Batch, extra: Callable[[Finding], None] | None) -> int:
 def _check(args: argparse.Namespace, out: Console, err: Console) -> int:
     batch = Batch(args, out, err)
     if batch.chatty:
-        out.print(banner(__version__, _ready(batch.engine), out.width))
+        out.print(banner(__version__, _ready(batch.engine, args.hosts), out.width))
 
     def extra(finding: Finding) -> None:
         if finding.kind == "file" or "hollow" in finding.flags:
@@ -479,12 +506,9 @@ def _check(args: argparse.Namespace, out: Console, err: Console) -> int:
     after = extra if args.ping or args.fetch else None
     if not (args.indicators or args.file or args.samples) and sys.stdin.isatty():
         return _prompt(batch, after)
-    targets = _collect(args)
+    targets = _collect(args, batch.note)
     if args.only_resolving:
         targets = _resolving(batch.engine, targets, batch.note)
-    if not targets:
-        batch.engine.close()
-        raise ValueError("no indicators found in the input" if args.iocs else NO_INDICATORS)
     return batch.run(targets, after)
 
 
@@ -575,9 +599,7 @@ def _fetch(args: argparse.Namespace, out: Console, err: Console) -> int:
 
 
 def _watch(args: argparse.Namespace, out: Console, err: Console) -> int:
-    targets = _collect(args)
-    if not targets:
-        raise ValueError(NO_INDICATORS)
+    targets = _collect(args, lambda text: err.print(Text(render.clean(text, 600), style="dim")))
     engine = _engine(args)
     webhook = args.webhook or engine.config.webhook
     if webhook and not webhook.startswith("https://"):
@@ -678,8 +700,8 @@ def _serve(args: argparse.Namespace, out: Console, err: Console) -> int:
 
 
 HANDLERS = {
-    "check": _check, "hunt": _hunt, "retrohunt": _retrohunt, "fetch": _fetch, "watch": _watch, "history": _history,
-    "quota": _quota, "sources": _sources, "serve": _serve, "init": _init, "cache": _cache,
+    "check": _check, "hosts": _check, "hunt": _hunt, "retrohunt": _retrohunt, "fetch": _fetch, "watch": _watch,
+    "history": _history, "quota": _quota, "sources": _sources, "serve": _serve, "init": _init, "cache": _cache,
 }  # fmt: skip
 
 

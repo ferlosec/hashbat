@@ -119,12 +119,9 @@ a:hover { text-decoration-color: currentColor; }
 #sources li[data-ready=false] b { font-weight: 400; color: var(--soft); }
 
 .change { margin: 8px 0 0; color: var(--amber); }
-.tick { display: flex; align-items: center; gap: 7px; margin: 0; }
-.tick input { accent-color: #f5b83d; width: 16px; height: 16px; margin: 0; }
 #save { display: flex; gap: 8px; margin-left: auto; min-width: 0; }
 select {
   min-width: 0; max-width: 260px; padding: 8px 10px; background: var(--raised); color: var(--text);
   border: 1px solid var(--line); border-radius: 4px; font: inherit; font-size: 14px;
 }
 .cols button { margin-top: 10px; padding: 6px 12px; font-size: 13px; }
-#sources h3 { margin: 16px 0 4px; }

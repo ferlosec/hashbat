@@ -86,6 +86,10 @@ class Engine:
         """Every distinct source name, and whether it is ready."""
         return {s.name: s.ready for s in [*self.sources, *self.host_sources]}
 
+    def side(self, hosts: bool) -> dict[str, bool]:
+        """The sources for files or for hosts, and whether each is ready."""
+        return {s.name: s.ready for s in (self.host_sources if hosts else self.sources)}
+
     @property
     def active(self) -> list[str]:
         return [name for name, ready in self.names.items() if ready]

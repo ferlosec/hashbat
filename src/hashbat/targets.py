@@ -158,6 +158,22 @@ def _hosts(line: str, original: str, *, sure: bool) -> Iterator[tuple[str, str]]
             yield match.group(), name
 
 
+def complaint(text: str, *, hosts: bool = False) -> str:
+    """Say why something typed in cannot be checked, so a mistyped hash is easy to spot."""
+    word = text.strip().lower()
+    if hosts:
+        if _HASH.search(word):
+            return "that is a hash. Check it with 'hashbat <hash>'."
+        return "that is not a public IP address, domain or URL."
+    if len(word) >= 8 and word.isalnum() and word.isascii():
+        odd = sorted(set(word) - set("0123456789abcdef"))
+        if not odd:
+            return f"that has {len(word)} characters. A SHA-256 has 64, a SHA-1 has 40 and an MD5 has 32."
+        if len(word) in (32, 40, 64):
+            return f"that is not a hash: it contains {', '.join(odd[:5])}. Hashes use only 0-9 and a-f."
+    return "that is not a valid SHA-256, SHA-1 or MD5 hash."
+
+
 def extract(
     lines: Iterable[str], *, hosts: bool = False, sure: bool = False, repeats: bool = False
 ) -> Iterator[Target]:
