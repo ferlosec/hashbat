@@ -202,10 +202,14 @@ def test_flags_that_do_not_fit_the_band_get_their_own_row(rich_finding):
 @pytest.mark.parametrize("width", [20, 40, 50, 80, 120])
 def test_banner_never_wraps_and_keeps_its_caption_below_the_art(width):
     console = Console(file=io.StringIO(), width=width, force_terminal=False)
-    console.print(art.banner("0.1.0", "17 of 34 sources ready", width))
+    console.print(art.banner("0.1.0", "someone", width))
     lines = console.file.getvalue().splitlines()
     assert all(len(line.rstrip()) <= width for line in lines) and any("hashbat 0.1.0" in line for line in lines)
     drawn = [n for n, line in enumerate(lines) if set(line) & set("█▀▄")]
+    assert [line.strip() for n, line in enumerate(lines) if line.strip() and n not in drawn] == [
+        "hashbat 0.1.0",
+        "by someone",
+    ]
     assert bool(drawn) == (width >= 39)
     assert not any(c.isalpha() for n in drawn for c in lines[n])
 

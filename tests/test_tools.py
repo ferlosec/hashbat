@@ -268,10 +268,23 @@ def test_prompt_starts_empty_and_explains_invalid_hashes(scored, monkeypatch, ca
     asked = type_in(monkeypatch, "", A[:-1], "g" + A[1:], "hello", "exit")
     assert cli.main([]) == 0 and scored == [] and len(asked) == 5
     shown = capsys.readouterr()
-    assert "Enter a SHA-256, SHA-1 or MD5 hash" in shown.out
+    assert "1  Check a hash" in shown.out and "5  Exit" in shown.out and A not in shown.out
     said = " ".join(shown.err.split())
     assert f"That has {len(A) - 1} characters" in said and "it contains g" in said
     assert "not a valid SHA-256, SHA-1 or MD5 hash" in said and "listening" not in said
+
+
+def test_prompt_options(scored, monkeypatch, tmp_path, capsys):
+    (tmp_path / "log.txt").write_text(f"first {A}\nagain {A}\nthen {B}\n")
+    ran = []
+    monkeypatch.setattr(cli, "_serve", lambda args, *_: ran.append((args.host, args.port)) or 0)
+    type_in(monkeypatch, "1", "2", "missing.txt", "2", f"'{tmp_path / 'log.txt'}'", "4", "3")
+    assert cli.main([]) == 0 and scored == [A, B] and ran == [("127.0.0.1", 8338)]
+    shown = capsys.readouterr()
+    assert "Enter a SHA-256, SHA-1 or MD5 hash" in shown.out and "Cannot read missing.txt" in shown.err
+    assert "Files" in shown.out
+    type_in(monkeypatch, "5")
+    assert cli.main([]) == 0 and scored == [A, B]
 
 
 def test_watch_reports_only_changes(engine, monkeypatch):

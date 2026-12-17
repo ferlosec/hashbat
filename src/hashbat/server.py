@@ -22,7 +22,7 @@ from urllib.parse import parse_qs, urlsplit
 from rich.console import Console
 from rich.text import Text
 
-from . import __version__, art
+from . import __author__, __version__, art
 from .engine import Engine
 from .export import FORMATS
 from .models import Finding
@@ -180,9 +180,8 @@ def make_server(engine: Engine, host: str, port: int, token: str = "") -> Thread
 
 def run(engine: Engine, host: str, port: int, out: Console) -> int:
     server = make_server(engine, host, port)
-    side = engine.side(hosts=False)
     token = server.RequestHandlerClass.token  # type: ignore[attr-defined]
-    out.print(art.banner(__version__, f"{sum(side.values())} of {len(side)} sources ready", out.width))
+    out.print(art.banner(__version__, __author__, out.width))
     url = f"http://{host}:{server.server_address[1]}/" + (f"#token={token}" if token else "")
     out.print(Text(f"  Open {url}\n  Press Ctrl-C to stop."), soft_wrap=True)
     if token:

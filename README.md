@@ -40,10 +40,10 @@ Default mode, reading indicators from a file:
    pipx install git+https://github.com/ferlosec/hashbat
    ```
 
-2. Check a hash. No key is needed for this. Run `hashbat` alone and it prompts you for one.
+2. Open it. It starts empty, shows its options and waits for your hash. No key is needed.
 
    ```bash
-   hashbat ed01ebfbc9eb5bbea545af4d01bf5f1071661840480439c6e5babe8e080e41aa
+   hashbat
    ```
 
 3. Create a config file and add [API keys](#get-the-api-keys) to it.
@@ -53,20 +53,15 @@ Default mode, reading indicators from a file:
    hashbat sources --test   # shows which sources answer
    ```
 
-4. Try the demo files in [examples](examples).
-
-   ```bash
-   git clone https://github.com/ferlosec/hashbat && cd hashbat
-   hashbat -f examples/hashes.txt
-   hashbat -f examples/report.txt
-   ```
+To see it work on known malware, choose option 2 and give it one of the demo files in
+[examples](examples). Those hold sample hashes, such as WannaCry, not anything from your computer.
 
 ## Modes
 
 | Command | What it does |
 |---|---|
 | `hashbat <hash>` or `-f`, `-s` | Check hashes, a text file or a folder of samples |
-| `hashbat` | Prompt for a hash, or a pasted list, log or report. Then ask for the next one until you type `exit` |
+| `hashbat` | Show the options and prompt. Paste a hash, list, log or report, or pick an option by number |
 | `hashbat hunt <query>` | Find samples and C2s by family, rule, threat group, ATT&CK technique or imphash |
 | `hashbat retrohunt <id>` | Triage the matches of a VirusTotal retrohunt |
 | `hashbat watch -f <file>` | Check again later and report what changed |

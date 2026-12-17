@@ -53,16 +53,15 @@ def _blocks(rows: tuple[str, ...], ink: str, eye: str) -> list[Text]:
     return lines
 
 
-def banner(version: str, note: str, width: int) -> Text:
-    """The mark with its caption underneath. Terminals too narrow for the mark get the caption alone."""
+def banner(version: str, author: str, width: int) -> Text:
+    """The mark with the name, version and creator underneath. Narrow terminals get the caption alone."""
     marks = [
         Text("  ") + mark + Text("  ") + bat
         for mark, bat in zip(_blocks(HASH, AMBER, AMBER), _blocks(BAT, WING, AMBER), strict=True)
     ]
     caption = [
         Text("  hashbat", style="bold") + Text(f" {version}", style="not bold dim"),
-        Text("  ping the dark, read the echoes"),
-        Text(f"  {note}", style="dim"),
+        Text(f"  by {author}", style="dim"),
     ]
     art = [*marks, Text()] if max(m.cell_len for m in marks) <= width else []
     return Text("\n").join([*art, *(line for line in caption if line.cell_len <= width), Text()])

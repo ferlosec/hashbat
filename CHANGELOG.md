@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.3
+
+- `hashbat` opens with only the logo, version, creator and a short list of options.
+- Keys pressed before the prompt appears are dropped, so it always opens empty.
+- The README no longer starts with commands that look up a WannaCry sample.
+
 ## 0.1.2
 
 - Checks take file hashes only, on the command line, in files, at the prompt and on the web page.

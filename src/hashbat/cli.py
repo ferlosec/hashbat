@@ -21,7 +21,7 @@ from rich.spinner import Spinner
 from rich.table import Table
 from rich.text import Text
 
-from . import __version__, config, export, fetch, localfile, render, virustotal, watch
+from . import __author__, __version__, config, export, fetch, localfile, render, virustotal, watch
 from . import hunt as hunting
 from .art import banner
 from .cache import Cache
@@ -36,6 +36,7 @@ TEST_FILE = "ed01ebfbc9eb5bbea545af4d01bf5f1071661840480439c6e5babe8e080e41aa"  
 TEST_HOST = "8.8.8.8"
 NO_HASHES = "no SHA-256, SHA-1 or MD5 hashes found in the input"
 NO_HOSTS = "no IP addresses, domains or URLs found in the input"
+OPTIONS = ("Check a hash, or paste many", "Check the hashes in a file", "Open the web page", "List sources", "Exit")
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -203,11 +204,6 @@ def _engine(args: argparse.Namespace) -> Engine:
         refresh=args.refresh,
         wait_quota=args.wait_quota,
     )
-
-
-def _ready(engine: Engine, hosts: bool = False) -> str:
-    side = engine.side(hosts)
-    return f"{sum(side.values())} of {len(side)} sources ready"
 
 
 def _find(lines: Iterable[str], hosts: bool, *, sure: bool = False, repeats: bool = False) -> list[Target]:
@@ -398,7 +394,7 @@ class Batch:
         if not self.args.json:
             render.wrap_up(self.out, findings, clusters(findings))
         idle = [name for name, ready in engine.side(getattr(self.args, "hosts", False)).items() if not ready]
-        if idle and self.chatty:
+        if idle and findings and self.chatty:
             self.out.print(
                 Text(f"  {len(idle)} more sources need a key: {', '.join(idle)}. Run 'hashbat init'.", "dim")
             )
@@ -457,23 +453,83 @@ def _pasted() -> list[str]:
     return lines
 
 
+def _discard_typed() -> None:
+    """Drop keys pressed before the prompt was there, so that it always opens empty."""
+    try:
+        import termios
+
+        termios.tcflush(sys.stdin, termios.TCIFLUSH)
+    except (ImportError, OSError, ValueError):  # Windows, or not a real terminal
+        pass
+
+
+def _options(out: Console) -> None:
+    for number, text in enumerate(OPTIONS, 1):
+        out.print(Text(f"  {number}", style="bold #f5b83d") + Text(f"  {text}", style="not bold default"))
+    out.print()
+
+
+def _as_command(name: str, args: argparse.Namespace) -> argparse.Namespace:
+    """The defaults of another command, with the config and cache choices already made."""
+    return argparse.Namespace(**(vars(_parser().parse_args([name])) | vars(args)))
+
+
+def _from_file(batch: Batch) -> list[Target]:
+    """Ask for a file and return the hashes in it."""
+    name = batch.out.input("[bold #f5b83d]file>[/] ").strip().strip("'\"")
+    if not name:
+        return []
+    try:
+        with open(Path(name).expanduser(), encoding="utf-8", errors="replace") as handle:
+            targets = list({t.value: t for t in _find(handle, hosts=False)}.values())
+    except OSError as exc:
+        batch.note(f"Cannot read {name}: {exc.strerror}.")
+        return []
+    if not targets:
+        batch.note("No SHA-256, SHA-1 or MD5 hashes found in that file.")
+    return targets
+
+
 def _prompt(batch: Batch, extra: Callable[[Finding], None] | None) -> int:
-    """Ask for a hash, check it, and ask again until the user has had enough."""
+    """Show the options, do what is asked, and ask again until the user has had enough."""
     hosts = batch.args.hosts
-    batch.out.print(f"  Enter {'an IP address, domain or URL' if hosts else 'a SHA-256, SHA-1 or MD5 hash'} to check.")
-    batch.out.print(Text("  You can paste many lines at once. Type exit to leave.\n", style="dim"))
+    ask = "Enter an IP address, domain or URL." if hosts else "Enter a SHA-256, SHA-1 or MD5 hash."
+    if hosts:
+        batch.out.print(Text(f"  {ask} Type exit to leave.\n"))
+    else:
+        _options(batch.out)
+    _discard_typed()
     while not batch.interrupted:
+        targets: list[Target] = []
         try:
-            first = batch.out.input(f"[bold #f5b83d]{'host' if hosts else 'hash'}>[/] ").strip()
+            first = batch.out.input(f"[bold #f5b83d]{'host' if hosts else 'hashbat'}>[/] ").strip()
+            lines = [line for line in (first, *_pasted()) if line]
+            choice = "" if hosts or len(lines) != 1 else lines[0]
+            if choice == "2":
+                targets = _from_file(batch)
         except (EOFError, KeyboardInterrupt):
             batch.out.print()
             break
-        if first.lower() in ("exit", "quit"):
+        if first.lower() in ("exit", "quit") or choice == "5":
             break
-        lines = [line for line in (first, *_pasted()) if line]
         if not lines:
+            if not hosts:
+                _options(batch.out)
             continue
-        targets = _find(lines, hosts, sure=all(" " not in line for line in lines))
+        if choice == "1":
+            batch.out.print(Text(f"  {ask}"))
+            continue
+        if choice == "3":
+            batch.finish(len(batch.findings))
+            return _serve(_as_command("serve", batch.args), batch.out, batch.err)
+        if choice == "4":
+            _sources(_as_command("sources", batch.args), batch.out, batch.err)
+            batch.out.print()
+            continue
+        if choice != "2":
+            targets = _find(lines, hosts, sure=all(" " not in line for line in lines))
+        elif not targets:
+            continue
         if not targets:
             reason = complaint(lines[0], hosts=hosts) if len(lines) == 1 else f"{NO_HOSTS if hosts else NO_HASHES}."
             batch.note(f"{reason[0].upper()}{reason[1:]} Try again.")
@@ -487,7 +543,7 @@ def _prompt(batch: Batch, extra: Callable[[Finding], None] | None) -> int:
 def _check(args: argparse.Namespace, out: Console, err: Console) -> int:
     batch = Batch(args, out, err)
     if batch.chatty:
-        out.print(banner(__version__, _ready(batch.engine, args.hosts), out.width))
+        out.print(banner(__version__, __author__, out.width))
 
     def extra(finding: Finding) -> None:
         if finding.kind == "file" or "hollow" in finding.flags:
