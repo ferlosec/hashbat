@@ -213,9 +213,10 @@ def test_the_example_card(example):
         f" MD5       {MD5}",
         " Seen      2026-12-10 to 2026-12-17",
         "",
-        " Verdicts  filescan    malicious   2 reports                  +40",
-        "           otx         malicious   3 pulses, 2 ignored        +29",
-        "           cymru       suspicious  13% AV detection rate      +10",
+        " Verdicts  filescan    malicious   2 reports                  +40  "
+        f"https://www.filescan.io/uploads/6b213401353c2b5bef0df6be/reports/{REPORT}/overview",
+        f"           otx         malicious   3 pulses, 2 ignored        +29  https://otx.alienvault.com/indicator/file/{SHA256}",
+        "           cymru       suspicious  13% AV detection rate      +10  https://hash.cymru.com",
         "           not known to: maltiverse, urlscan, hashlookup, loldrivers, bootloaders",
         "",
         " Tags      anti-vm, peexe, overlay, golang",

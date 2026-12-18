@@ -465,9 +465,10 @@ def test_mirai_in_the_default_view(mirai, monkeypatch):
         f" MD5       {MIRAI}",
         " Seen      2017-05-12 to 2025-07-20",
         "",
-        " Verdicts  cymru       malicious   54% AV detection rate      +37",
-        "           otx         malicious   11 pulses, 2 ignored       +30",
-        "           hashlookup  suspicious  in malshare.com collection +15",
+        " Verdicts  cymru       malicious   54% AV detection rate      +37  https://hash.cymru.com",
+        f"           otx         malicious   11 pulses, 2 ignored       +30  https://otx.alienvault.com/indicator/file/{MIRAI}",
+        "           hashlookup  suspicious  in malshare.com collection +15  "
+        f"https://hashlookup.circl.lu/lookup/md5/{MIRAI}",
         "           not known to: filescan, urlscan, loldrivers, bootloaders",
         "           failed: maltiverse (rate limit, add a free key with 'hashbat init')",
         "",
@@ -481,7 +482,10 @@ def test_mirai_in_the_default_view(mirai, monkeypatch):
     monkeypatch.setenv("COLUMNS", "50")
     console = Console(file=io.StringIO())
     render.card(console, mirai, 2, 2)
-    assert " Verdicts:\n   cymru: malicious, 54% AV detection rate (+37)\n" in console.file.getvalue()
+    assert (
+        " Verdicts:\n   cymru: malicious, 54% AV detection rate (+37)  https://hash.cymru.com\n"
+        in console.file.getvalue()
+    )
 
 
 def test_mirai_in_the_verbose_view(mirai):

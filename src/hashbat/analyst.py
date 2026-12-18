@@ -209,18 +209,12 @@ def _header(block: Block, finding: Finding) -> None:
         block.line(line)
 
 
-def _about(description: str, limit: int = 60) -> str:
-    """A family description in a few words: its first clause, cut at a word."""
-    text = clean(description, 600)
-    first = re.split(r"(?<=[.!?])\s", text, maxsplit=1)[0].rstrip(".")
+def _about(description: str) -> str:
+    """A family description in one sentence: the first, whole. The terminal wraps it if it must."""
+    text = clean(description, 2000)
+    first = re.split(r"(?<=[a-z0-9)][.!?])\s+(?=[A-Z])", text, maxsplit=1)[0].rstrip(".")
     # The name is printed beside it, so "WannaCry is ransomware that ..." starts at "ransomware".
-    first = re.sub(
-        r"^(?:The )?[\w.-]+(?: \([^)]*\))? (?:is|was) (?:an? |the )?", "", first, count=1
-    )  # the name is beside it
-    if len(first) <= limit:
-        return first
-    cut = first[:limit].rsplit(" ", 1)[0].rstrip(",;:")
-    return f"{cut}…"
+    return re.sub(r"^(?:The )?[\w.-]+(?: \([^)]*\))? (?:is|was) (?:an? |the )?", "", first, count=1)
 
 
 def _identity(block: Block, finding: Finding) -> None:
@@ -269,30 +263,36 @@ def _word(echo: Echo) -> tuple[str, str]:
     return "no verdict", ""
 
 
-def _fit(text: str, width: int) -> str:
-    return text if len(text) <= width else text[: width - 1].rstrip(" ,") + "…"
+def _source(echo: Echo, clickable: bool) -> Text:
+    """The source's name, opening its own report on the file where the terminal allows it."""
+    # A span, not the Text's base style: rows are appended to this Text and must not open the link too.
+    return Text().append(echo.source, style=Style(link=echo.link) if clickable and echo.link else "")
 
 
-def _verdicts(block: Block, finding: Finding, verbose: bool) -> None:
+def _verdicts(block: Block, finding: Finding, verbose: bool, links: bool) -> None:
     points = _points(finding)
     heard = [e for e in finding.echoes if e.state == HIT]
     heard.sort(key=lambda e: (-points.get(e.source, 0), e.source))
     rows: list[Text] = []
     name_w, word_w, evidence_w, points_w = COLUMNS
+    clickable = hyperlinks(block.console) and not links
     for echo in heard:
+        address = _dim(f"  {echo.link}") if echo.link and not clickable else Text()
         word, colour = _word(echo)
         found = evidence(echo, finding)
         score = points.get(echo.source, 0)
         shown = f"{score:+d}" if score else "0"
         if block.narrow:
             rows.append(
-                Text(f"{echo.source}: ").append(word, style=colour).append(f", {found}" if found else "")
-                .append(" ").append_text(_dim(f"({shown})"))
+                _source(echo, clickable).append(": ").append(word, style=colour)
+                .append(f", {found}" if found else "").append(" ").append_text(_dim(f"({shown})")).append_text(address)
             )  # fmt: skip
             continue
-        row = Text(echo.source.ljust(name_w)).append(word.ljust(word_w), style=colour)
-        evidence_text = _fit(found, evidence_w - 1).ljust(evidence_w)  # always a space before the points
-        row.append(evidence_text).append_text(_dim(shown.rjust(points_w)))
+        row = _source(echo, clickable).append(" " * (name_w - len(echo.source)))
+        row.append(word.ljust(word_w), style=colour)
+        # Evidence is never cut. One too long for its column pushes that row's points along.
+        evidence_text = found.ljust(evidence_w) if len(found) < evidence_w else f"{found} "
+        row.append(evidence_text).append_text(_dim(shown.rjust(points_w))).append_text(address)
         rows.append(row)
     unknown = [e.source for e in finding.echoes if e.state == MISS and e.source not in CONTEXT]
     if unknown:
@@ -493,7 +493,7 @@ def card(
     block = Block(console)
     _header(block, finding)
     _identity(block, finding)
-    _verdicts(block, finding, verbose)
+    _verdicts(block, finding, verbose, links)
     _closing(block, finding, verbose, links)
     if verbose:
         _detail(block, finding)

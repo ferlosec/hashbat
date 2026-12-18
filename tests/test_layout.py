@@ -150,3 +150,23 @@ def test_the_command_line_prints_the_same_block(screen, monkeypatch, capsys):
     assert cli.main([SHA256, "--links"]) == 0
     out = capsys.readouterr().out
     assert "[MALICIOUS 98]  high confidence | 5 of 8 sources agree" in out and "Triage  https://tria.ge/" in out
+
+
+def test_source_names_open_their_reports_in_a_terminal():
+    text = draw(120)
+    assert "\x1b]8;id=" in text and "/reports/y/overview\x1b\\filescan\x1b]8;;\x1b\\" in text
+    assert "https://www.filescan.io/uploads" not in ESCAPES.sub("", text)  # the name is the link
+    shown = lines(draw(120, links=True))
+    assert shown[10].endswith("+31  https://www.filescan.io/uploads/x/reports/y/overview")
+
+
+def test_descriptions_and_evidence_are_never_cut():
+    finding = wannacry()
+    about = "WannaCry is ransomware that contains a worm component, spreading through SMBv1 with EternalBlue and "
+    finding.families[0].description = about + "DoublePulsar, e.g. on unpatched hosts. It was first seen in May 2017."
+    finding.echoes[0].headline = "malicious, 2 reports, found by a much longer description than fits"
+    text = lines(draw(120, finding))
+    assert (
+        text[2] == " WannaCryptor  " + about[len("WannaCry is ") :] + "DoublePulsar, e.g. on unpatched hosts (malpedia)"
+    )
+    assert text[10] == " Verdicts  filescan    malicious   2 reports, found by a much longer description than fits +31"
