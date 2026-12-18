@@ -52,15 +52,9 @@ You can also connect your own MISP, CAPE and hashlookup servers. Family names an
 to threat groups come from Malpedia, and CVE urgency from CISA KEV and EPSS. Weights and
 details are in [docs/sources.md](docs/sources.md).
 
-## Screenshots
+## Screenshot
 
-A hash checked with no API keys set:
-
-![hashbat in a terminal](docs/images/terminal.svg)
-
-The same check on the web page, from `hashbat serve`:
-
-![hashbat web interface](docs/images/web.png)
+![hashbat](docs/images/hashbat.png)
 
 ## Features
 
@@ -538,8 +532,6 @@ The cache is `~/.cache/hashbat/echoes.db`. `hashbat cache stats` shows what it h
 hashbat serve            # http://127.0.0.1:8338
 hashbat serve -p 8080
 ```
-
-![Web interface](docs/images/web.png)
 
 | Request | Answer |
 |---|---|
