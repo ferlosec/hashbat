@@ -2,7 +2,6 @@
 
 import io
 import json
-import re
 from pathlib import Path
 
 import pytest
@@ -203,35 +202,30 @@ def test_loldrivers_reads_the_evidence_block(answer, monkeypatch):
 
 
 def test_the_example_card(example):
-    text = draw(example)
-    lines = text.splitlines()
-    assert lines[0] == " 1 / 1 > Malicious  80  (3 of 8 sources, high confidence)"
-    assert lines[1] == f"HASH: {SHA256}  SIZE: 22,546,760 bytes (21.5 MB) [filescan]"
-    assert lines[2] == f"SHA1: {SHA1}  MD5: {MD5} [filescan, cymru, otx]"
-    assert lines_of(text, "FAMILY") == [
-        "FAMILY: Metasploit (Meterpreter) tool [otx x2] weak  also: XMRig tool [otx] weak, "
-        "SweetPotato tool [otx] weak +1 more"
+    assert draw(example).split("\n") == [
+        "",
+        "[MALICIOUS 80]  high confidence | 3 of 8 sources agree",
+        " Metasploit (Meterpreter) (named only in otx pulses) (also: XMRig, SweetPotato)",
+        "",
+        " File      1.exe | Windows executable | 21.5 MB",
+        f" SHA256    {SHA256}",
+        f" SHA1      {SHA1}",
+        f" MD5       {MD5}",
+        " Seen      2026-12-10 to 2026-12-17",
+        "",
+        " Verdicts  filescan    malicious   2 reports                  +40",
+        "           otx         malicious   3 pulses, 2 ignored        +29",
+        "           cymru       suspicious  13% AV detection rate      +10",
+        "           not known to: maltiverse, urlscan, hashlookup, loldrivers, bootloaders",
+        "",
+        " Tags      anti-vm, peexe, overlay, golang",
+        f" Open      VirusTotal  https://www.virustotal.com/gui/file/{SHA256}",
+        f"           MalwareBazaar  https://bazaar.abuse.ch/sample/{SHA256}/",
+        f"           Triage  https://tria.ge/s?q={SHA256}",
+        f"           Filescan  https://www.filescan.io/uploads/6b213401353c2b5bef0df6be/reports/{REPORT}/overview",
+        f" Next      hashbat hunt --imphash {IMPHASH}",
+        "",
     ]
-    assert lines_of(text, "AV") == [
-        "AV: IKARUS: Trojan.WinGo.Agent / OPSWAT Predictive Alin AI: Win/malicious_85 [filescan]"
-    ]
-    assert lines_of(text, "TYPE") == [
-        "TYPE: application/x-msdownload; format=pe64 [filescan]  FILENAMES: 1.exe [filescan]"
-    ]
-    assert lines_of(text, "IMPHASH") == [f"IMPHASH: {IMPHASH} [filescan]"]
-    seen = lines_of(text, "FIRST_SEEN")[0]
-    assert "[otx]" in seen and "KNOWN_BY: 3/8 [filescan, otx, cymru]  AV: 3/16 [filescan], 13% [cymru]" in seen
-    detections = lines_of(text, "DETECTION")
-    assert [d.split(":")[1].strip() for d in detections] == ["filescan", "otx", "cymru"]
-    assert detections[0].startswith("DETECTION: filescan: likely malicious, 2 reports, score 75/100; found: PE imports")
-    assert "+5 more  https://www.filescan.io/uploads/" in detections[0]
-    assert "3 pulses (2 ignored as bulk or off-topic)" in detections[1]
-    assert detections[2] == "DETECTION: cymru: suspicious, 13% AV detection rate  https://hash.cymru.com"
-    assert lines_of(text, "YARA")[0].endswith("+4 more [filescan]")
-    assert lines_of(text, "RESULT")[0].startswith("RESULT: 80 MALICIOUS  [filescan +40] [otx +29] [cymru +10]")
-    assert lines_of(text, "NEXT") == [f"NEXT: hashbat hunt --imphash {IMPHASH}  from [filescan]"]
-    assert "[!] 3 OTX pulses mention this hash (campaign context, see -v) [otx]" in lines
-    assert 8 <= len([line for line in lines if line]) <= 17
 
 
 def test_pulse_claims_stay_out_of_the_default_card(example):
@@ -239,32 +233,29 @@ def test_pulse_claims_stay_out_of_the_default_card(example):
     for word in ("EtherHiding", "NemesIIS", "CVE-", "T1053", "T1055", "Cobalt Strike", "Mallox", "ATT&CK"):
         assert word not in text
     verbose = draw(example, verbose=True)
-    before, context = verbose.split("CAMPAIGN CONTEXT (from pulses, not file analysis)\n")
-    assert "TECHNIQUE: EtherHiding [otx, pulse]" in before and "ALSO NAMED: MinerMonitor [otx, pulse]" in before
-    assert "ATT&CK: T1055.003 Thread Execution Hijacking" in before and "[filescan]" in before
+    before, context = verbose.split(" Campaign context (from pulses, not from analysing the file)\n")
+    assert " Technique EtherHiding" in before and " Unplaced  MinerMonitor" in before
+    assert " ATT&CK    T1055.003 Thread Execution Hijacking" in before  # filescan observed it in the file
     assert "NemesIIS" in context and "T1053.005" in context and "T1055.003" not in context
 
 
-def test_every_line_but_links_names_a_source(example):
-    for line in draw(example).splitlines()[1:]:
-        if line and not line.startswith(("LINKS: ", "RESULT: ")):
-            assert re.search(r"\[[a-z, x0-9]+\]|^DETECTION: \w+:|https://hash", line), line
-    assert "[filescan +40]" in draw(example)  # RESULT names them in its chips
-
-
-def test_links_are_four_by_default_all_with_verbose_and_clickable(example):
-    assert len(lines_of(draw(example), "LINKS")[0].split("  ")) == 4
-    verbose = lines_of(draw(example, verbose=True), "LINKS")[0]
+def test_verbose_shows_every_page_and_the_details(example):
+    verbose = draw(example, verbose=True)
     for page in ("virustotal.com/gui/file/", "bazaar.abuse.ch/sample/", "tria.ge", "hybrid-analysis.com",
                  "any.run", "unpac.me", "filescan.io/uploads/", "otx.alienvault.com/indicator/file/"):  # fmt: skip
         assert page in verbose
+    for row in (f" Imphash   {IMPHASH} (filescan)", " Type      application/x-msdownload; format=pe64 (filescan)",
+                " AV        IKARUS: Trojan.WinGo.Agent (filescan)", " Engines   filescan 3/16",
+                " Scoring   +40 filescan: likely malicious, 2 reports, score 75/100"):  # fmt: skip
+        assert row in verbose
+
+
+def test_open_names_are_hyperlinks_in_a_terminal(example):
     # rich keeps a style's codes from its first use, so every test that draws in colour uses truecolor
     console = Console(file=io.StringIO(), width=200, force_terminal=True, color_system="truecolor")
     render.card(console, example, 1, 1)
-    assert (
-        "\x1b]8;id=" in console.file.getvalue()
-        and f"https://www.virustotal.com/gui/file/{SHA256}" in console.file.getvalue()
-    )
+    text = console.file.getvalue()
+    assert "\x1b]8;id=" in text and f"https://www.virustotal.com/gui/file/{SHA256}\x1b\\VirusTotal" in text
 
 
 def test_nothing_is_folded_at_fifty_columns(example, monkeypatch):
@@ -272,17 +263,16 @@ def test_nothing_is_folded_at_fifty_columns(example, monkeypatch):
     console = Console(file=io.StringIO())
     render.card(console, example, 1, 1, verbose=True)
     text = console.file.getvalue()
-    assert console.width == 50 and text.startswith(" 1 / 1 > Malicious  80  (3/8, high)\n")
+    assert console.width == 50 and " SHA256:\n   " + SHA256 + "\n" in text
     for value in (SHA256, SHA1, MD5, IMPHASH, f"https://www.virustotal.com/gui/file/{SHA256}"):
         assert value in text
-    assert text.split("\n", 1)[1] == draw(example, 500, verbose=True).split("\n", 1)[1]
 
 
 def finding_with(*echoes, book=None, cves=None):
     return conclude(Target(SHA256), {"sha256": SHA256}, list(echoes), {}, book or FamilyBook(None, MALPEDIA), cves)
 
 
-def test_signer_network_and_alerts():
+def test_signer_network_and_notes():
     vt = Echo(
         "virustotal", HIT, MALICIOUS, 0.95, "50/70 engines", detections=(50, 70), flags=["signed", "revoked-cert"],
         facts={"signer": "Evil Corp", "compiled": "2024-01-02", "original_name": "svc.exe", "packer": "UPX"},
@@ -292,24 +282,21 @@ def test_signer_network_and_alerts():
     kev = CveBook(None, {"CVE-2024-1": {"name": "", "added": "", "ransomware": False}})
     found = finding_with(vt, cves=kev)
     text = draw(found)
-    assert "SIGNER: Evil Corp [virustotal]  COMPILED: 2024-01-02 [virustotal]  ORIGNAME: svc.exe [virustotal]" in text
-    assert "PACKER: UPX [virustotal]" in text and "AV: 50/70 [virustotal]" in text
-    assert lines_of(text, "AV")[0].count("Vendor") == 5 and "+2 more" in lines_of(text, "AV")[0]
-    network = lines_of(text, "NETWORK")[0]
-    assert network.count("C2 10[.]0[.]0[.]") == 5 and network.endswith("+2 more")
-    assert "hashbat hosts" not in text  # hashbat checks files only, so no host is offered as a next step
-    assert "[!] Signed with a revoked certificate [virustotal]" in text
-    assert "[!] CVE-2024-1 exploited [CISA KEV]" in text  # tied to the file by a source, not by a pulse
-    console = Console(file=io.StringIO(), width=200, force_terminal=True, color_system="truecolor")
-    render.card(console, found, 1, 1)
-    assert "38;2;255;107;120mEvil Corp" in console.file.getvalue()  # red: revoked
+    assert " Verdicts  virustotal  malicious   50/70 engines" in text
+    assert " CVEs      CVE-2024-1 exploited (CISA KEV)" in text  # tied to the file by a source, not by a pulse
+    assert " Note      signed with a revoked certificate" in text and "hashbat hosts" not in text
+    verbose = draw(found, verbose=True)
+    for row in (" Signer    Evil Corp (virustotal)", " Compiled  2024-01-02 (virustotal)",
+                " Origname  svc.exe (virustotal)", " Packer    UPX (virustotal)", " Network   C2 10[.]0[.]0[.]0:443"):  # fmt: skip
+        assert row in verbose
+    assert verbose.count("Vendor") == 7 and verbose.count("C2 10[.]0[.]0[.]") == 7
 
 
 def test_failures_say_what_to_do_and_quiet_cards_stay_short():
     failed = Echo("otx", "error", headline="timed out", advice="timed out, run it again or raise 'timeout'")
     text = draw(finding_with(failed))
-    assert "[x] otx: timed out, run it again or raise 'timeout'" in text
-    assert "FAMILY" not in text and "DETECTION" not in text and "NEXT" not in text
+    assert " Verdicts  failed: otx (timed out, run it again or raise 'timeout')" in text
+    assert "Tags" not in text and "Next" not in text and "Open" in text
 
 
 def test_commands_are_runnable_and_quoted():

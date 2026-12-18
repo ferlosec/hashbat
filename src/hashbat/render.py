@@ -243,9 +243,11 @@ def _campaign_context(console: Console, finding: Finding) -> None:
         fields(console, ("ECHOES", _echoes(finding.echoes)))
 
 
-def card(console: Console, finding: Finding, number: int, total: int, *, verbose: bool = False) -> None:
+def card(
+    console: Console, finding: Finding, number: int, total: int, *, verbose: bool = False, links: bool = False
+) -> None:
     """One file, in a few lines. Only lines that have something to say are printed."""
-    analyst.card(console, finding, number, total, verbose=verbose)
+    analyst.card(console, finding, number, total, verbose=verbose, links=links)
 
 
 def line(console: Console, finding: Finding) -> None:

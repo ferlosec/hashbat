@@ -337,7 +337,8 @@ def test_sources_without_a_key_are_shown_but_are_no_failure(book):
     console = Console(file=io.StringIO(), width=80)
     render.card(console, finding, 1, 1)
     text = console.file.getvalue()
-    assert "KNOWN_BY: 0/1" in text and "[x]" not in text and "failed" not in text
+    assert "[UNKNOWN]  not known to any of 1 sources" in text and "not known to: plain" in text
+    assert "failed" not in text and "triage" not in text
     console = Console(file=io.StringIO(), width=80)
     render.card(console, finding, 1, 1, verbose=True)
     text = console.file.getvalue()

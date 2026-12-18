@@ -87,6 +87,8 @@ def _parser() -> argparse.ArgumentParser:
     group.add_argument("--json", action="store_true", help="print JSON Lines instead of text")
     group.add_argument("-v", "--verbose", action="store_true", help="show everything: campaign context, scoring, links")
     group.add_argument("-q", "--quiet", action="store_true", help="one line per hash, for triage in bulk")
+    group.add_argument("--links", action="store_true", help="show the full address of each page under Open")
+    group.add_argument("--no-color", action="store_true", help="plain text, as NO_COLOR=1 does")
     group.add_argument(
         "--sort",
         choices=("score", "family", "comment", "seen"),
@@ -318,6 +320,7 @@ class Batch:
         self.vt = virustotal.client(self.engine) if args.vt_comment or args.vt_rescan else None
         self.findings: list[Finding] = []
         self.interrupted = False
+        self.quiet = False  # no status line before each check, as in the menu
 
     @property
     def chatty(self) -> bool:
@@ -344,11 +347,14 @@ class Batch:
         elif getattr(self.args, "quiet", False):
             render.line(self.out, finding)
         else:
-            render.card(self.out, finding, number, total, verbose=self.args.verbose)
+            render.card(
+                self.out, finding, number, total, verbose=self.args.verbose, links=getattr(self.args, "links", False)
+            )
 
     def sweep(self, targets: list[Target]) -> list[Finding]:
         """Check targets, showing each as it arrives. Returns the new findings."""
-        self.announce(f"Processing {len(targets)} hash{'es' * (len(targets) != 1)} ...")
+        if not self.quiet:
+            self.announce(f"Processing {len(targets)} hash{'es' * (len(targets) != 1)} ...")
         before = len(self.findings)
         total = before + len(targets)
         heard = 0
@@ -664,7 +670,8 @@ def main(argv: Iterable[str] | None = None) -> int:
     argv = _arranged(given)
     args = _parser().parse_args(argv)
     args.bare = len(argv) > len(given)  # no command was typed, so 'check' was put in front
-    out, err = Console(), Console(stderr=True)
+    plain = getattr(args, "no_color", False) or None  # None leaves it to NO_COLOR
+    out, err = Console(no_color=plain), Console(stderr=True, no_color=plain)
     if getattr(args, "debug", False):
         handler = RichHandler(console=err, show_path=False, markup=False, highlighter=None)
         handler.setFormatter(_Masked())

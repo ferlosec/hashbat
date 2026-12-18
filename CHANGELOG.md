@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+- New default result layout: a verdict chip with the score, confidence and how many sources
+  agree; the family with a short Malpedia description; one group for the file and its hashes;
+  a Verdicts table with each source's verdict, evidence and points; and Tags, CVEs, Open and
+  Next. Labels sit in a fixed 10-character column. Below 80 columns each label gets its own line.
+- File types are shown in plain words, such as "Windows executable". The raw type stays in `-v`
+  and `--json`.
+- Colour only where it carries meaning: the chip, the verdict words and exploited CVEs.
+  Secondary text is grey. Truecolor with 256 and 16-colour fallbacks.
+- `--links` prints full addresses under Open. `--no-color` prints plain text, as `NO_COLOR` does.
+- `-v` keeps the same layout and adds its sections after Open. `-q`, `--json` and the exports
+  are unchanged.
+- The menu's check prompt is grey and no longer prints a status line before each result.
+
 ## 1.0.0
 
 First public release.

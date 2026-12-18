@@ -35,6 +35,7 @@ from .models import Finding
 from .targets import Target, complaint, extract
 
 NO_HASHES = "No SHA-256, SHA-1 or MD5 hashes found in that."
+PROMPT = "#8b949e"  # grey, like the other secondary text
 
 if TYPE_CHECKING:
     from .cli import Batch
@@ -214,7 +215,7 @@ class Menu:
     def _prompt(self, label: str) -> str:
         """The prompt as the terminal should print it. Readline needs colour codes marked as invisible."""
         with self.out.capture() as captured:
-            self.out.print(Text(label, style=palette.ACCENT), end="")
+            self.out.print(Text(label, style=PROMPT), end="")
         text = captured.get()
         return re.sub(r"(\x1b\[[0-9;]*m)", "\x01\\1\x02", text) if readline is not None else text
 
@@ -385,7 +386,9 @@ class Menu:
 
     def check(self, targets: list[Target]) -> None:
         batch = self.batch
+        batch.quiet = True  # the prompt already shows what is being checked
         batch.sweep(targets)
+        self.out.print()
         self.settle()
 
     def settle(self) -> None:

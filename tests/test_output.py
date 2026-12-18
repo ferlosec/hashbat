@@ -232,32 +232,32 @@ def draw(finding, width, **options):
 
 
 @pytest.mark.parametrize("verbose", [False, True])
-def test_lines_are_left_for_the_terminal_to_wrap(rich_finding, verbose):
+def test_long_values_are_never_folded(rich_finding, verbose):
     narrow = draw(rich_finding, 50, verbose=verbose)
-    # The width changes nothing below the bar, so nothing was folded. The bar only says the same in fewer words.
-    assert narrow.split("\n", 1)[1] == draw(rich_finding, 500, verbose=verbose).split("\n", 1)[1]
-    assert narrow.startswith(" 1 / 1 > Suspicious  62  (2/2, medium)\n")
-    for value in (SHA256, SHA1, MD5, *([DEFANGED] if verbose else []), render.defang(C2)):
-        assert value in narrow
+    assert narrow.startswith("\n[SUSPICIOUS 62]  medium confidence | 2 of 2 sources agree\n")
+    for value in (SHA256, SHA1, MD5, *([DEFANGED, render.defang(C2)] if verbose else [])):
+        assert f"   {value}" in narrow or value in narrow.replace("\n           ", " ")
+    assert "\n   " + SHA256 + "\n" in narrow  # narrow: the label on its own line, the hash whole on the next
 
 
 @pytest.mark.parametrize(
     "rating,colour",
     [
-        ("malicious", "194;47;61"),
-        ("suspicious", "245;184;61"),
-        ("unknown", "86;200;216"),
-        ("inconclusive", "86;200;216"),
-        ("clean", "82;183;136"),
+        ("malicious", "229;72;77"),
+        ("suspicious", "245;165;36"),
+        ("unknown", "110;118;129"),
+        ("inconclusive", "110;118;129"),
+        ("clean", "70;167;88"),
     ],
 )
-def test_the_bar_fills_the_terminal_and_names_the_rating(rich_finding, rating, colour):
-    console = Console(file=io.StringIO(), width=50, force_terminal=True, color_system="truecolor")
+def test_the_chip_names_the_rating_in_its_colour(rich_finding, rating, colour):
+    console = Console(file=io.StringIO(), width=120, force_terminal=True, color_system="truecolor")
     rich_finding.rating = rating
     render.card(console, rich_finding, 2, 2)
-    bar = console.file.getvalue().splitlines()[0]
-    text = re.sub(r"\x1b\[[0-9;]*m", "", bar)
-    assert f"48;2;{colour}" in bar and len(text) == 50 and text.startswith(f" 2 / 2 > {rating.capitalize()}")
+    chip = console.file.getvalue().splitlines()[1]
+    words = rating.upper() + ("" if rating == "unknown" else " 62")
+    assert f"38;2;10;12;15;48;2;{colour}m {words} " in chip.replace("\x1b[1;", "\x1b[")
+    assert re.sub(r"\x1b\[[0-9;]*m", "", chip).startswith(f" {words}   ")
 
 
 def test_tags_are_coloured_by_meaning(rich_finding):
@@ -387,12 +387,11 @@ def test_keyless_mode_ends_with_the_first_key(no_switches, monkeypatch):
 
 def test_every_claim_names_its_source(rich_finding):
     text = draw(rich_finding, 120, verbose=True)
-    assert "FAMILY: WannaCryptor [filescan]" in text and "FILENAMES: WannaCry.exe [filescan]" in text
+    assert " WannaCryptor (named by filescan)\n" in text and " Names     WannaCry.exe\n" in text
     assert "Lazarus Group, not observed, derived from the family: Malpedia links WannaCryptor" in text
-    assert "named in reports on otx" in text and f"URL: {DEFANGED} [filescan]" in text
-    assert f"SHA1: {SHA1}  MD5: {MD5} [filescan]" in text and "KNOWN_BY: 2/2 [filescan, otx]" in text
-    assert "CVE-2017-0147 exploited by ransomware [CISA KEV]  from a tag on filescan" in text
-    assert "CONTEXT: CVE-2017-0147 comes from a tag on filescan." in text and "Patch" not in text
+    assert "named in reports on otx" in text and f" URLs      {DEFANGED}" in text
+    assert " CVEs      CVE-2017-0147 exploited by ransomware (CISA KEV)" in text
+    assert " Context   CVE-2017-0147 comes from a tag on filescan." in text and "Patch" not in text
     assert rich_finding.names == ["WannaCry.exe"] and rich_finding.urls == [URL]
 
 
@@ -455,44 +454,42 @@ def mirai(monkeypatch, book):
 
 
 def test_mirai_in_the_default_view(mirai, monkeypatch):
-    monkeypatch.setenv("COLUMNS", "50")
-    console = Console(file=io.StringIO())
-    assert console.width == 50
-    render.card(console, mirai, 2, 2)
-    lines = console.file.getvalue().splitlines()
-    links = "  ".join(list(mirai.pivots.values())[:4])
+    lines = draw(mirai, 120).splitlines()
     assert lines == [
-        " 2 / 2 > Malicious  81  (3/7, high)",
-        f"HASH: {MIRAI}",
-        f"SHA256: {MIRAI_SHA256}  SHA1: {MIRAI_SHA1} [hashlookup]",
-        "FAMILY: Mirai [otx x5] weak",
-        f"AV: {GAFGYT} [otx]",
-        f"FIRST_SEEN: 2017-05-12 ({dates.age('2017-05-12')}) [otx]  LAST_SEEN: 2025-07-20 "
-        f"({dates.age('2025-07-20')}) [cymru]  KNOWN_BY: 3/7 [otx, cymru, hashlookup]  AV: 54% [cymru]",
-        "DETECTION: cymru: malicious, 54% AV detection rate  https://hash.cymru.com",
-        "DETECTION: otx: malicious, 11 pulses (2 ignored as bulk or off-topic)  "
-        f"https://otx.alienvault.com/indicator/file/{MIRAI}",
-        f"DETECTION: hashlookup: suspicious, in the malshare.com collection  https://hashlookup.circl.lu/lookup/md5/{MIRAI}",
-        "RESULT: 81 MALICIOUS  [cymru +37] [otx +30] [hashlookup +15]",
-        f"LINKS: {links}",
-        "[!] 11 OTX pulses mention this hash (campaign context, see -v) [otx]",
-        "[x] maltiverse: rate limit, add a free key with 'hashbat init'",
         "",
-    ]
-    assert len([line for line in lines if line]) <= 15
+        "[MALICIOUS 81]  high confidence | 3 of 7 sources agree",
+        " Mirai (named only in otx pulses)",
+        "",
+        f" SHA256    {MIRAI_SHA256}",
+        f" SHA1      {MIRAI_SHA1}",
+        f" MD5       {MIRAI}",
+        " Seen      2017-05-12 to 2025-07-20",
+        "",
+        " Verdicts  cymru       malicious   54% AV detection rate      +37",
+        "           otx         malicious   11 pulses, 2 ignored       +30",
+        "           hashlookup  suspicious  in malshare.com collection +15",
+        "           not known to: filescan, urlscan, loldrivers, bootloaders",
+        "           failed: maltiverse (rate limit, add a free key with 'hashbat init')",
+        "",
+        *(f"{' Open' if n == 0 else ''}".ljust(11) + f"{name}  {page}"
+          for n, (name, page) in enumerate((k.replace("FileScan.IO", "Filescan"), v)
+                                           for k, v in list(mirai.pivots.items())[:4])),
+    ]  # fmt: skip
     text = "\n".join(lines)
     assert not any(p["name"] in text for p in PULSES)
-    assert not any(word in text for word in ("T1003", "T1498", "Lazarus", "CVE-", "WannaCry", "Zeppelin"))
-    assert GAFGYT not in text.split("FAMILY:")[1].split("AV:")[0]
-    assert draw(mirai, 50).split("\n", 1)[1] == draw(mirai, 500).split("\n", 1)[1]
+    assert not any(word in text for word in ("T1003", "T1498", "Lazarus", "CVE-", "WannaCry", "Zeppelin", GAFGYT))
+    monkeypatch.setenv("COLUMNS", "50")
+    console = Console(file=io.StringIO())
+    render.card(console, mirai, 2, 2)
+    assert " Verdicts:\n   cymru: malicious, 54% AV detection rate (+37)\n" in console.file.getvalue()
 
 
 def test_mirai_in_the_verbose_view(mirai):
     text = draw(mirai, 50, verbose=True)
-    before, context = text.split("CAMPAIGN CONTEXT (from pulses, not file analysis)\n")
-    assert "Botnet sweep" in context and "T1498 Network Denial of Service (otx)" in context
-    assert "IGNORED: 2 of 11 pulses (1 bulk, 1 about another family)" in context
-    assert "WHY: +37 cymru" in context and "ECHOES: " in context
+    before, context = text.split(" Campaign context (from pulses, not from analysing the file)\n")
+    assert "Botnet sweep" in context and "T1498 Network Denial of Service" in context
+    assert " Ignored:\n   2 of 11 pulses (1 bulk, 1 about another family)" in context
+    assert "   +37 cymru: " in context
     assert not any(word in text for word in ("T1003", "T1055", "WannaCry", "Zeppelin", "Lazarus", "CVE-2017"))
     assert "Botnet sweep" not in before and "T1498" not in before
 
@@ -515,7 +512,7 @@ def test_conflicting_families_are_not_shown_as_equals(book):
     both = {"title": "", "link": "l", "date": "", "indicators": 9, "families": ["Mirai", GAFGYT]}
     both |= {"techniques": {}, "adversary": "", "cves": []}
     found = conclude(Target(MD5), {"md5": MD5}, [Echo("otx", HIT, MALICIOUS, 1, pulses=[both])], {}, book)
-    assert "FAMILY: Mirai [otx] weak  also: Gafgyt [otx] weak\n" in draw(found, 80)
+    assert " Mirai (named only in otx pulses) (also: Gafgyt)\n" in draw(found, 80)
     assert [f.conflicting for f in found.families] == [False, True]
 
 
@@ -604,8 +601,9 @@ def test_progress_is_gone_before_results_appear(monkeypatch, rich_finding, width
     assert "listening…" in stream.getvalue()  # it was there
     shown = screen(stream.getvalue())
     assert not any("listening" in line for line in shown)  # and it is gone
-    name = rich_finding.rating.capitalize()
-    assert [line.split("  ")[0] for line in shown if name in line] == [f" {n} / 2 > {name}" for n in (1, 2)]
+    assert [line for line in shown if "SUSPICIOUS" in line] == [
+        "[SUSPICIOUS 62]  medium confidence | 2 of 2 sources agree"
+    ] * 2
 
 
 @pytest.mark.parametrize("options,shown", [([], True), (["--no-banner"], False), (["--json"], False)])

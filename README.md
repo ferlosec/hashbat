@@ -72,8 +72,8 @@ The same check on the web page, from `hashbat serve`:
   samples, which are hashed locally and never uploaded.
 - **Interactive menu.** Run `hashbat` alone to check, hunt, watch or manage keys from one menu.
   Commands and pipes work the same as ever for scripts.
-- **Three levels of detail.** `-q` gives one line per hash, the default a short analyst
-  block with the source of every claim, and `-v` everything, with pivot links and next commands.
+- **Three levels of detail.** `-q` gives one line per hash, the default a short block with a
+  verdict chip and a table of what each source said, and `-v` everything in the same layout.
 - **Families you can trust.** Antivirus and feed names are normalised to one family, aliases are
   merged, and tools and techniques are told apart from malware. Names only from pulses are
   marked weak. Bulk OTX pulses and pulses about other families are ignored.
@@ -91,25 +91,33 @@ The same check on the web page, from `hashbat serve`:
 
 ## Example output
 
-The same run as plain text, for copying:
+The WannaCry sample with no API keys set, as plain text (`NO_COLOR=1`):
 
 ```text
- 1 / 1 > Malicious  80  (3 of 8 sources, high confidence)
-HASH: 304c528554cbe9dc262dd40cd8d1c8aeaa7fcfc748f456ea5dd86f13e7c91dd1  SIZE: 22,546,760 bytes (21.5 MB) [filescan]
-SHA1: 69cba13bff9fddcf437fd821083b893091310038  MD5: faafa4242c9e1d3eb0cac86480d1f94e [filescan, cymru, otx]
-FAMILY: Metasploit (Meterpreter) tool [otx x2] weak  also: XMRig tool [otx] weak, SweetPotato tool [otx] weak +1 more
-AV: IKARUS: Trojan.WinGo.Agent / OPSWAT Predictive Alin AI: Win/malicious_85 [filescan]
-TYPE: application/x-msdownload; format=pe64 [filescan]  FILENAMES: 1.exe [filescan]
-IMPHASH: ed8b780a3ce7ca4aba78a21f6bc3d4e0 [filescan]
-FIRST_SEEN: 2026-12-10 (8 days ago) [otx]  LAST_SEEN: 2026-12-17 (1 day ago) [cymru]  KNOWN_BY: 3/8 [filescan, otx, cymru]  AV: 3/16 [filescan], 13% [cymru]
-DETECTION: filescan: likely malicious, 2 reports, score 75/100; found: PE imports APIs used for code injection (thread execution hijacking); OSINT source detected malicious resource; May dynamically load APIs that use the raw socket API to access the internet +5 more  https://www.filescan.io/uploads/6b213401353c2b5bef0df6be/reports/b3156b2c-4ede-4dcc-aac7-0c93cbe54585/overview
-DETECTION: otx: malicious, 3 pulses (2 ignored as bulk or off-topic)  https://otx.alienvault.com/indicator/file/304c528554cbe9dc262dd40cd8d1c8aeaa7fcfc748f456ea5dd86f13e7c91dd1
-DETECTION: cymru: suspicious, 13% AV detection rate  https://hash.cymru.com
-YARA: anti_dbg, disable_dep, suspicious_obfuscation_using_unescape, with_sqlite, SHA224, DebuggerCheck__QueryInfo +4 more [filescan]
-RESULT: 80 MALICIOUS  [filescan +40] [otx +29] [cymru +10]  TAGS:  PEEXE   ANTI-VM   OVERLAY   GOLANG  [filescan]
-LINKS: https://www.virustotal.com/gui/file/304c528554cbe9dc262dd40cd8d1c8aeaa7fcfc748f456ea5dd86f13e7c91dd1  https://bazaar.abuse.ch/sample/304c528554cbe9dc262dd40cd8d1c8aeaa7fcfc748f456ea5dd86f13e7c91dd1/  https://tria.ge/s?q=304c528554cbe9dc262dd40cd8d1c8aeaa7fcfc748f456ea5dd86f13e7c91dd1  https://www.filescan.io/uploads/6b213401353c2b5bef0df6be/reports/b3156b2c-4ede-4dcc-aac7-0c93cbe54585/overview
-NEXT: hashbat hunt --imphash ed8b780a3ce7ca4aba78a21f6bc3d4e0  from [filescan]
-[!] 3 OTX pulses mention this hash (campaign context, see -v) [otx]
+check> ed01ebfbc9eb5bbea545af4d01bf5f1071661840480439c6e5babe8e080e41aa
+
+
+[MALICIOUS 98]  high confidence | 5 of 8 sources agree
+ WannaCryptor  ransomware that contains a worm component enabled by the… (malpedia)
+
+ File      WannaCry.exe | Windows executable | 3.4 MB
+ SHA256    ed01ebfbc9eb5bbea545af4d01bf5f1071661840480439c6e5babe8e080e41aa
+ SHA1      5ff465afaabcbf0150d1a3ab2c2e74f3a4426467
+ MD5       84c82835a5d21bbcf75a61706d8ab549
+ Seen      2018-02-05 to 2026-12-15
+
+ Verdicts  filescan    malicious   2 reports                  +31
+           cymru       malicious   97% AV detection rate      +30
+           maltiverse  malicious   4 feeds, AV ratio 94%      +22
+           hashlookup  suspicious  in malshare.com collection  +7
+           otx         suspicious  50+ pulses, 47 ignored      +7
+           not known to: urlscan, loldrivers, bootloaders
+
+ Tags      ransomware, exploit, rootkit, masquerade, lolbin (+14)
+ CVEs      CVE-2017-0147 exploited by ransomware (CISA KEV)
+ Open      VirusTotal  MalwareBazaar  Triage  Filescan
+
+check>
 ```
 
 ## Requirements
@@ -314,34 +322,35 @@ hashbat watch -f open-cases.txt --every 6h --webhook https://hooks.example.org/�
 Three levels. `-q` prints one line per hash for bulk triage:
 
 ```text
-MALICIOUS 80  304c5285…91dd1  Metasploit (weak)  pe64  3/8 sources  first 2026-12-10
+MALICIOUS 98  ed01ebfb…e41aa  WannaCryptor  pe  5/8 sources  first 2018-02-05
 ```
 
-The default is one block per hash, about 8 to 15 lines, with only the lines that have
-something to say. Every line names the source of each claim in brackets, such as `[filescan]`:
+The default is one block per hash, in four groups separated by a blank line. Every line starts
+with one space, labels sit in a 10-character column, and values start at column 11. A row with
+nothing to say is left out.
 
-| Line | Content |
+| Row | Content |
 |---|---|
-| Rating bar | Position, rating, score, and how many independent sources agree (high, medium or low confidence) |
-| `HASH`, `SHA256`, `SHA1`, `MD5`, `SIZE` | The hash you entered, the others any source resolved, and the size |
-| `FAMILY` | Malware families and tools, with aliases merged ("Metasploit (Meterpreter)"), who named each and how often. `weak` means only pulses name it |
-| `ABOUT` | One line on the leading family, from Malpedia |
-| `TECHNIQUE` | Techniques and campaigns such as EtherHiding, kept out of `FAMILY` |
-| `AV` | Up to 5 antivirus names, by vendor |
-| `TYPE`, `FILENAMES`, `IMPHASH`, `SIGNER`, `COMPILED`, `ORIGNAME`, `PACKER` | What the file is. The signer is green when valid, red when revoked or expired |
-| `FIRST_SEEN`, `LAST_SEEN`, `KNOWN_BY`, `AV` | Dates with their age, which sources know the file, and each source's AV tally |
-| `DETECTION` | One line per source that took a side: its verdict, what it found (signals, emulation), and its report |
-| `YARA`, `NETWORK` | Rule matches, and C2s and contacted or embedded hosts, defanged |
-| `RESULT`, `TAGS` | Score, rating, the points each source contributed, and tags |
-| `LINKS` | Pages to open by hand, no key needed. Clickable in terminals that support it |
-| `NEXT` | Up to 3 hashbat commands to pivot on, such as `hashbat hunt --imphash <value>` |
-| `[!]` | Notable facts: a revoked signer, a KEV-listed CVE tied to the file, a downloadable sample |
-| `[x]` | Sources that failed and what to do about it, so a gap never looks like a clean result |
+| Verdict chip | The rating and score, then how confident it is and how many of the sources that answered agree |
+| Family | The leading family in bold, a few words from Malpedia, and any conflicting family as "(also: X)". Left out when no source names one |
+| `File` | First file name, the type in plain words (such as "Windows executable") and the size |
+| `SHA256`, `SHA1`, `MD5` | Every hash any source resolved, in full. An unknown hash has no line |
+| `Seen` | First and last sighting, as YYYY-MM-DD |
+| `Verdicts` | One row per source that knew the file: its verdict, what it found, and the points it added, highest first. Then which sources did not know the file, and which failed and what to do about it |
+| `Tags` | The 5 most relevant tags, behaviour and family before file format, then how many more |
+| `CVEs` | CVEs a source ties to the file itself, marked when exploited (CISA KEV) |
+| `Open` | VirusTotal, MalwareBazaar, Triage and Filescan, as clickable names. `--links` prints the full addresses |
+| `Next` | A hashbat command to pivot on, such as `hashbat hunt --imphash <value>`, only when there is one worth running |
+| `Note` | A revoked signer, an abusable driver, a sample still online, or a change since the last check |
 
-`-v` shows everything: all links, signals, names and engines, file details, and under the heading
-"CAMPAIGN CONTEXT" the reports, ATT&CK techniques, threat groups and CVEs that pulses mention, the
-reasons for the score, and how every source answered. Nothing a pulse says is shown as a fact
-about the file in the default view. Export files always hold everything.
+Below 80 columns each label gets its own line, with the value under it indented 3 spaces, and
+each verdict becomes one line, such as `filescan: malicious, 2 reports (+31)`.
+
+`-v` uses the same layout and adds rows after `Open`: the raw file type, all names, AV engine
+names, PE details, YARA matches, network indicators, signals, every link, the family's aliases,
+and how each source answered. Then, under "Campaign context", the reports, ATT&CK techniques,
+threat groups and CVEs that pulses mention, and the reasons for the score. Nothing a pulse says
+is shown as a fact about the file in the default view. Export files always hold everything.
 
 OTX pulses describe campaigns, and some are dumps of thousands of unrelated hashes. Pulses with
 more than 500 indicators, or about a family other than the agreed one, are not used for families,
@@ -350,23 +359,24 @@ techniques, groups, CVEs or reports. JSON exports still list them, with the reas
 Across a batch it points out shared imphashes, signers, C2s and families.
 All dates are shown as YYYY-MM-DD. A date that could be read two ways stays as it was written.
 
-hashbat never breaks a line itself. Your terminal wraps it, so hashes and URLs copy cleanly
-even in a narrow window.
+hashbat never breaks a hash or a URL. Long values stay on one line, so they copy cleanly.
 
-### Tags
+### Colours
 
-| Colour | Tags |
+Colour is used only where it means something. Nothing has a background colour except the chip.
+
+| What | Colour |
 |---|---|
-| Red | `REVOKED`, `BAD SIGNATURE`, `EXPLOIT`, `CVE-…`, `BYOVD` (a driver attackers load to reach the kernel) |
-| Amber | `UPX`, `PACKED`, `MACROS`, `EXPIRED CERT` |
-| Green | `SIGNED`, `MSSOFT` (signed by Microsoft), `KNOWN SOFTWARE`, `TRUSTED VENDOR` |
-| Grey | Anything else a source tagged the file with |
+| Verdict chip | Dark bold text on red (malicious), yellow (suspicious), green (clean) or grey (unknown, inconclusive) |
+| Verdict words | Red for malicious, yellow for suspicious, green for clean and known good |
+| Exploited CVE | Red |
+| Confidence, sources in brackets, points, "(+N)", not known to, failed | Grey |
+| Labels | Bold, in your terminal's default colour |
+| Everything else | Your terminal's default colour |
 
-Colours carry meaning only for ratings, tags and outcomes. The prompt, status marks, buttons and
-links are purple. The menu has no background colours: labels are bold and numbers are in your
-terminal's default colour.
-
-With `NO_COLOR` set, or when the output is not a terminal, hashbat prints no colour at all.
+Truecolor is used when `COLORTERM` is `truecolor` or `24bit`. Otherwise the nearest 256 or 16
+colours are used. With `NO_COLOR` set, `--no-color`, or when the output is not a terminal,
+hashbat prints plain text and the chip becomes `[MALICIOUS 98]`.
 
 ### Ratings
 
@@ -389,17 +399,17 @@ Output of `hashbat check -h`, from hashbat 1.0.0 on Python 3.14. Every other com
 `-h`, and `hashbat -h` lists them.
 
     usage: hashbat check [-h] [--no-banner] [-s PATH] [-f FILE] [--dups] [-o FILE]
-                         [--append] [--json] [-v] [-q]
+                         [--append] [--json] [-v] [-q] [--links] [--no-color]
                          [--sort {score,family,comment,seen}] [--limit N] [-j N]
                          [--fail-on {suspicious,malicious}] [--vt-comment TEXT]
                          [--vt-rescan] [-c PATH] [--only A,B] [--skip A,B] [--deep]
                          [--wait-quota] [--vt-wait-quota] [--cache FILE] [--no-cache]
                          [--refresh] [--debug]
                          [HASH ...]
-    
+
     positional arguments:
       HASH                  SHA-256, SHA-1 or MD5, or text containing them; - reads stdin
-    
+
     options:
       -h, --help            show this help message and exit
       --no-banner           leave out the banner and status lines, as HASHBAT_NO_BANNER=1
@@ -408,12 +418,12 @@ Output of `hashbat check -h`, from hashbat 1.0.0 on Python 3.14. Every other com
                             is uploaded (repeatable)
       -c, --config PATH     config file (default: ./hashbat.toml, then
                             ~/.config/hashbat/config.toml)
-    
+
     input:
       -f, --file FILE       text, CSV or log file to search, whatever its layout
                             (repeatable)
       --dups                keep repeated entries
-    
+
     results:
       -o, --output FILE     write results, by suffix: .csv .json .jsonl .md .html
                             .stix.json .misp.json .layer.json .yar .sigma.yml .kql .spl
@@ -423,18 +433,20 @@ Output of `hashbat check -h`, from hashbat 1.0.0 on Python 3.14. Every other com
       --json                print JSON Lines instead of text
       -v, --verbose         show everything: campaign context, scoring, links
       -q, --quiet           one line per hash, for triage in bulk
+      --links               show the full address of each page under Open
+      --no-color            plain text, as NO_COLOR=1 does
       --sort {score,family,comment,seen}
                             order the results, which are then shown all at the end
       --limit N             stop after N lookups
       -j, --jobs N          lookups in flight at once (default 4)
       --fail-on {suspicious,malicious}
                             exit 3 if anything rates this or worse
-    
+
     VirusTotal:
       --vt-comment TEXT     post a PUBLIC VirusTotal comment on each file; fills in
                             {comment}, {family} and {rating}
       --vt-rescan           ask VirusTotal to scan each known file again
-    
+
     sources and cache:
       --only A,B            query only these sources
       --skip A,B            leave these sources out
@@ -446,7 +458,6 @@ Output of `hashbat check -h`, from hashbat 1.0.0 on Python 3.14. Every other com
       --no-cache            do not read or write the cache
       --refresh             ignore cached answers and store new ones
       --debug               log every request (keys are never logged)
-
 
 ## Export formats
 
@@ -515,7 +526,7 @@ vt_requests_per_minute = 4     # raise it for a premium key
 |---|---|
 | `HASHBAT_<SOURCE>_KEY` | A key, such as `HASHBAT_VIRUSTOTAL_KEY`. Wins over the file |
 | `HASHBAT_NO_BANNER=1` | No banner, like `--no-banner` |
-| `NO_COLOR=1` | No colour |
+| `NO_COLOR=1` | No colour, as `--no-color` does |
 | `XDG_CONFIG_HOME`, `XDG_CACHE_HOME` | Where the config file and the cache live |
 
 The cache is `~/.cache/hashbat/echoes.db`. `hashbat cache stats` shows what it holds, and
