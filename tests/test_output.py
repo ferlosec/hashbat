@@ -69,9 +69,14 @@ def test_defang_and_size():
 
 
 def test_sprites_are_rectangular():
-    for sprite in (art.HASH, art.BAT):
-        assert len({len(row) for row in sprite}) == 1 and len(sprite) % 2 == 0
+    assert len({len(row) for row in art.BAT}) == 1 and len(art.BAT) % 2 == 0
     assert all(row == row[::-1] for row in art.BAT)
+
+
+def test_the_mark_is_the_bat_and_the_name_only():
+    assert "#" not in "".join(art.BANNER) and "|_||_|" not in "\n".join(art.BANNER)
+    assert "(o  o)" in art.BANNER[2] and max(map(len, art.BANNER)) + 2 == art.ART_WIDTH
+    assert art.svg().count("<rect") == sum(row.count("#") + row.count("o") for row in art.BAT)
 
 
 @pytest.fixture
@@ -311,8 +316,8 @@ def test_banner_is_pure_ascii(no_switches, width):
     "width,expected",
     [
         (120, [*art.BANNER, "", *CAPTION, ""]),
-        (76, [*art.BANNER, "", *CAPTION, ""]),
-        (75, [*CAPTION, ""]),
+        (66, [*art.BANNER, "", *CAPTION, ""]),
+        (65, [*CAPTION, ""]),
         (50, [*CAPTION, ""]),
         (49, []),
         (20, []),
@@ -351,7 +356,7 @@ def test_banner_colours(no_switches, monkeypatch):
     assert not [span for span in shown.spans if span.start < art_end]  # the art keeps the terminal's own colour
     assert all(console.get_style(style) for style in styles)
     monkeypatch.setenv("NO_COLOR", "1")
-    assert "\x1b" not in show_banner(120) and "|_||_|" in show_banner(120)
+    assert "\x1b" not in show_banner(120) and "(o  o)" in show_banner(120)
 
 
 def test_banner_can_be_turned_off(no_switches, stub_engine, monkeypatch):
@@ -370,11 +375,10 @@ def test_banner_can_be_turned_off(no_switches, stub_engine, monkeypatch):
 
 
 def test_keyless_mode_ends_with_the_first_key(no_switches, monkeypatch):
-    def ready(config, hosts=False):
-        return Engine(config, Cache(None)).readiness(hosts)
+    def ready(config):
+        return Engine(config, Cache(None)).readiness()
 
     assert re.fullmatch(r"\d+ of \d+ file sources ready \(keyless mode\)", ready(Config()))
-    assert "host sources ready (keyless mode)" in ready(Config(), hosts=True)
     assert "keyless" not in ready(Config(keys={"otx": "k3y"}))
     assert "keyless" not in ready(Config(misp=[{"url": "https://misp.test", "key": "k3y"}]))
     monkeypatch.setenv("HASHBAT_OTX_KEY", "k3y")
@@ -609,7 +613,7 @@ def test_banner_is_only_for_people_at_a_terminal(stub_engine, monkeypatch, capsy
     monkeypatch.setattr(Console, "is_terminal", property(lambda self: True))
     assert cli.main([MD5, *options]) == 0
     out = capsys.readouterr().out
-    assert [text in out for text in ("[+]", "Processing 1 indicator ...")] == [shown] * 2
+    assert [text in out for text in ("[+]", "Processing 1 hash ...")] == [shown] * 2
 
 
 def test_no_banner_without_a_terminal(stub_engine, capsys):

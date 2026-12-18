@@ -96,18 +96,8 @@ SERVICES: dict[str, Service] = {
         "https://analyze.intezer.com/create-account", "https://analyze.intezer.com/account-details",
         "limited free plan", "depends on your plan", _UUID, _UUID_SHAPE,
     ),
-    "abuseipdb": Service(
-        "AbuseIPDB", "crowd reports of attacks, for IP addresses",
-        "https://www.abuseipdb.com/register", "https://www.abuseipdb.com/account/api",
-        "yes", "1,000 checks a day", r"[0-9a-zA-Z]{80}", "80 letters and digits",
-    ),
-    "greynoise": Service(
-        "GreyNoise", "internet-wide scanners, for IP addresses; works without a key",
-        "https://viz.greynoise.io/signup", "https://viz.greynoise.io/account",
-        "yes, optional", "50 lookups a week with a business address, 10 a day without a key",
-    ),
     "urlscan": Service(
-        "urlscan.io", "recent page scans; works without a key, with a lower limit",
+        "urlscan.io", "page scans that served the file; works without a key, with a lower limit",
         "https://urlscan.io/user/signup", "https://urlscan.io/user/profile",
         "yes, optional", "shown on https://urlscan.io/user/quotas/", _UUID, _UUID_SHAPE,
     ),
@@ -133,14 +123,6 @@ KEYLESS = {
     "hashlookup": ("CIRCL hashlookup", "https://hashlookup.circl.lu", "known software"),
     "loldrivers": ("LOLDrivers", "https://www.loldrivers.io", "vulnerable Windows drivers"),
     "bootloaders": ("Bootloaders.io", "https://www.bootloaders.io", "revoked bootloaders"),
-    "feodo": ("Feodo Tracker", "https://feodotracker.abuse.ch", "botnet command servers"),
-    "spamhaus": ("Spamhaus DROP", "https://www.spamhaus.org", "criminal networks"),
-    "shodan": ("Shodan InternetDB", "https://internetdb.shodan.io", "open ports"),
-    "dshield": ("SANS ISC DShield", "https://isc.sans.edu", "attack reports"),
-    "dns": ("DNS", "https://dns.google", "addresses"),
-    "asn": ("Team Cymru ASN", "https://www.team-cymru.com", "network owner"),
-    "rdap": ("RDAP", "https://rdap.org", "registrar and domain age"),
-    "tor": ("Tor exit list", "https://check.torproject.org", "Tor exits"),
 }
 
 

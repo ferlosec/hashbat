@@ -39,11 +39,7 @@ COLUMNS = (
     "cves",
     "exploited_cves",
     "engines",
-    "country",
-    "as_name",
-    "created",
     "compiled",
-    "resolves",
     "change",
     "yara",
     "c2",
@@ -87,11 +83,8 @@ def _row(f: Finding, sources: list[str]) -> list[str]:
         "first_seen": f.first_seen,
         "last_seen": f.last_seen,
         **{k: "; ".join(getattr(f, k)) for k in ("names", "flags", "tags", "techniques", "yara")},
-        **{
-            k: "; ".join(defang(n["value"]) for n in f.network if n["kind"] == k)
-            for k in ("c2", "delivery", "resolves")
-        },
-        **{k: f.facts.get(k, "") for k in ("country", "as_name", "created", "compiled")},
+        **{k: "; ".join(defang(n["value"]) for n in f.network if n["kind"] == k) for k in ("c2", "delivery")},
+        "compiled": f.facts.get("compiled", ""),
         "cves": "; ".join(c["id"] for c in f.cves),
         "exploited_cves": "; ".join(c["id"] for c in f.cves if c["exploited"]),
         "engines": "; ".join(f"{vendor}: {name}" for vendor, name in f.engines.items()),
@@ -136,7 +129,7 @@ def _md(value: object) -> str:
 
 
 def _name(f: Finding) -> str:
-    return f.query if f.kind == "file" else clean(defang(f.query)).replace("`", "")
+    return f.query
 
 
 def _said(f: Finding, field: str, values: list[str]) -> str:

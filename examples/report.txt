@@ -1,5 +1,5 @@
 A made-up incident note that cites real, long-public indicators. Try: hashbat -f examples/report.txt
-The addresses in it are for: hashbat hosts -f examples/report.txt
+Only the hashes are checked. The addresses are left alone, because hashbat checks files only.
 
 03:12  Workstation FIN-07 ran tasksche.exe (ed01ebfbc9eb5bbea545af4d01bf5f1071661840480439c6e5babe8e080e41aa).
 03:12  It looked up iuqerfsodp9ifjaposdfjhgosurijfaewrwergwea[.]com, the WannaCry kill switch, over DNS.

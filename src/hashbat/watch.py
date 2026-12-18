@@ -8,7 +8,7 @@ from collections.abc import Callable
 from .engine import Engine
 from .models import Finding
 from .net import Client, NotFound, SourceError
-from .render import clean, defang
+from .render import clean
 from .targets import Target
 
 UNITS = {"m": 60, "h": 3600, "d": 86400}
@@ -26,7 +26,7 @@ def notify(client: Client, url: str, changed: list[Finding]) -> None:
     """Post to a chat webhook. Slack, Teams and Mattermost read `text`, Discord reads `content`."""
     lines = [f"hashbat: {len(changed)} change{'s' * (len(changed) != 1)}"]
     for finding in changed[:20]:
-        name = finding.query if finding.kind == "file" else defang(finding.query)
+        name = finding.query
         lines.append(
             f"{finding.rating.upper()} {finding.score} {name} {clean(finding.comment, 60)}: {clean(finding.change)}"
         )
@@ -46,7 +46,7 @@ def run(
     """Check, report, sleep, repeat. Returns problems worth mentioning when run once."""
     engine.refresh = True
     while True:
-        for source in [*engine.sources, *engine.host_sources]:
+        for source in engine.sources:
             source.resting = ""  # yesterday's quota is not today's
         findings = list(engine.sweep(targets))
         changed = [f for f in findings if f.change]

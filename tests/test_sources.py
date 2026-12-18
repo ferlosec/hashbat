@@ -20,10 +20,10 @@ MD5 = "84c82835a5d21bbcf75a61706d8ab549"
 
 
 def test_names_are_unique_and_every_source_explains_itself():
-    for side in (registry.FILE_SOURCES, registry.HOST_SOURCES):
-        names = [cls.name for cls in side]
-        assert len(names) == len(set(names))
-        assert all(cls.title and cls.about and 0 < cls.weight < 1 for cls in side)
+    names = [cls.name for cls in registry.FILE_SOURCES]
+    assert len(names) == len(set(names)) == 24
+    assert all(cls.title and cls.about and 0 < cls.weight < 1 for cls in registry.FILE_SOURCES)
+    assert all(kind in ("sha256", "sha1", "md5") for cls in registry.FILE_SOURCES for kind in cls.accepts)
 
 
 def test_engine_curve_forgives_one_or_two_detections():

@@ -1,4 +1,4 @@
-"""Going from an idea to indicators: search by family, technique, actor, rule, imphash and more."""
+"""Going from an idea to samples: search by family, technique, actor, rule, imphash and more."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from .sources.abusech import AbuseCh, MalwareBazaar, ThreatFox
 from .sources.antivirus import VirusTotal
 from .sources.base import Source
 from .sources.community import Otx, Valhalla
-from .targets import Target, classify
+from .targets import KINDS, Target
 
 MAX_RULES = 25  # Valhalla bans bulk rule lookups
 MAX_PULSES = 8
@@ -96,9 +96,7 @@ def _threatfox(source: Source, field: str, value: str) -> Iterator[Catch]:
     key = "tag" if field == "tag" else "malware"
     query = {"query": "taginfo" if field == "tag" else "malwareinfo", key: value, "limit": 250}
     for row in source.ask("https://threatfox-api.abuse.ch/api/v1/", json=query)["data"]:
-        ioc = str(row.get("ioc", ""))
-        if not classify(ioc) and ":" in ioc:
-            ioc = ioc.rsplit(":", 1)[0].strip("[]")
+        ioc = str(row.get("ioc", ""))  # mostly C2 hosts, which are left out, and some payload hashes
         note = f"{row.get('malware_printable', '')} {row.get('threat_type', '')}".strip()
         yield Catch(ioc, note, "threatfox", day(row.get("first_seen")))
 
@@ -157,10 +155,8 @@ def hunt(
                     continue
                 if catch.positives is not None and catch.positives < min_detections:
                     continue
-                target = Target(
-                    catch.value.lower() if "/" not in catch.value else catch.value, f"{catch.source}: {catch.note}"
-                )
-                if target.kind == "unknown" or target.hollow:
+                target = Target(catch.value.lower(), f"{catch.source}: {catch.note}")
+                if target.kind not in KINDS.values() or target.hollow:  # hashbat checks files only
                     continue
                 count += 1
                 if len(found) < limit:

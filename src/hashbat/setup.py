@@ -17,7 +17,7 @@ from rich.text import Text
 
 from . import config, keys, palette
 from .net import Client, KeyRejected, NotFound, QuotaReached, SourceError
-from .sources import FILE_SOURCES, HOST_SOURCES, build
+from .sources import FILE_SOURCES, build
 
 GOOD, REJECTED, UNSURE = "good", "rejected", "unsure"
 
@@ -36,7 +36,7 @@ def try_key(name: str, key: str, settings: config.Config) -> tuple[str, str]:
     keys.guard(key)
     client = Client(timeout=settings.timeout, proxy=settings.proxy, ca_bundle=settings.ca_bundle)
     client.secrets = [key]
-    source = next(cls for cls in (*FILE_SOURCES, *HOST_SOURCES) if cls.key_name == name)(settings, client)
+    source = next(cls for cls in FILE_SOURCES if cls.key_name == name)(settings, client)
     source.key, source.trouble = key, ""  # the one just typed, whatever the settings hold
     try:
         source.probe()
@@ -115,7 +115,7 @@ def init(path: Path, out: Console) -> int:
     if not path.is_file():
         config.write_template(path)
     settings = _settings(path)
-    ready = sum(source.ready for source in build(settings, Client())[0])
+    ready = sum(source.ready for source in build(settings, Client()))
     total = f"{added} key{'s' * (added != 1)} added" if added else "No keys added"
     done = f"  {total}. {ready} sources are ready to check hashes."
     out.print(Text(done, style="bold"))
@@ -133,7 +133,7 @@ def resolve(word: str) -> str:
     """The [keys] entry behind a source name. The word is not repeated in errors, as it could be a pasted key."""
     known = {_plain(name): name for name in keys.SERVICES}
     known.update({_plain(service.title): name for name, service in keys.SERVICES.items()})
-    known.update({_plain(cls.name): cls.key_name for cls in (*FILE_SOURCES, *HOST_SOURCES) if cls.key_name})
+    known.update({_plain(cls.name): cls.key_name for cls in FILE_SOURCES if cls.key_name})
     if found := known.get(_plain(word)):
         return found
     if word.lower() in keys.KEYLESS:

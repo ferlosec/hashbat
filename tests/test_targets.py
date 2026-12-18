@@ -2,10 +2,8 @@ import hashlib
 import io
 import zipfile
 
-import pytest
-
 from hashbat.localfile import inspect, scan
-from hashbat.targets import Target, classify, extract, registered_domain
+from hashbat.targets import Target, classify, extract
 
 MD5 = "1585ad28f7d1e0ca696e6c6c2f1d008a"
 SHA1 = "5ff465afaabcbf0150d1a3ab2c2e74f3a4426467"
@@ -45,45 +43,19 @@ def test_hashing_local_files(tmp_path):
     assert found[0].comment == "a.bin"
 
 
-def values(text, **options):
-    return [t.value for t in extract(text.splitlines(), hosts=True, **options)]
+def test_only_hashes_are_taken_from_text():
+    text = f"beacon to 45[.]9.148[.]3:8443 from hxxp://evil[.]com/a.php, dropper {MD5}"
+    assert [t.value for t in extract([text])] == [MD5]
+    assert not list(extract(["evil.com 45.9.148.3", "http://evil.com/x"], sure=True))
 
 
-@pytest.mark.parametrize(
-    "text,found",
-    [
-        ("hxxp://evil[.]com/a.php?x=1.", ["http://evil.com/a.php?x=1"]),
-        ("beacon to 45[.]9.148[.]3:8443", ["45.9.148.3"]),
-        ("see www.bad-site(dot)co.uk, again", ["www.bad-site.co.uk"]),
-        ("2001:4860:4860::8888 answered at 12:30:45", ["2001:4860:4860::8888"]),
-        ("ran setup.py and kernel32.dll from backup.zip", []),
-        ("the domain backup[.]zip dropped setup.py", ["backup.zip"]),
-        ("seen at http://evil.com/ today", ["evil.com"]),
-        ("10.0.0.5 and 192.168.1.1 and 999.1.1.1 and 1.2.3.4.5", []),
-        ("mail me@corp.com about C:\\tools\\x.com", []),
-        ("docs at https://example.com/x", []),
-        ("http://[2001:4860:4860::8888]/x", ["http://[2001:4860:4860::8888]/x"]),
-        ("http://[broken/ http://", []),
-    ],
-)
-def test_hosts_in_prose(text, found):
-    assert values(text) == found
+def test_repeats_are_kept_when_asked():
+    assert [t.value for t in extract([f"{MD5} {MD5}"], repeats=True)] == [MD5, MD5]
 
 
-def test_typed_indicators_are_taken_literally():
-    assert values("backup.zip", sure=True) == ["backup.zip"]
-    assert values("http://evil.com/x", sure=True) == ["http://evil.com/x"]
-    assert next(extract(["10.0.0.5"], hosts=True, sure=True)).hollow
-    assert values(f"{MD5} {MD5}", repeats=True) == [MD5, MD5]
-
-
-def test_hosts_are_left_alone_unless_asked_for():
-    assert not list(extract(["evil.com 45.9.148.3"]))
-
-
-def test_classify_and_registered_domain():
+def test_network_indicators_that_sources_report_are_classified():
     assert classify("evil.notarealtld") is None and classify("1.2.3.4") == "ip"
-    assert registered_domain("a.b.evil.co.uk") == "evil.co.uk" and registered_domain("cdn.evil.io") == "evil.io"
+    assert classify("evil.com") == "domain" and classify("http://evil.com/x") == "url"
 
 
 def test_archives_are_searched_and_traits_noticed(tmp_path):

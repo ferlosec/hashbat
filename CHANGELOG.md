@@ -4,8 +4,8 @@
 
 First public release.
 
-- Checks SHA-256, SHA-1 and MD5 hashes against 24 file sources at once, and IPs, domains and
-  URLs with `hashbat hosts`. 8 sources work without an API key.
+- Checks SHA-256, SHA-1 and MD5 file hashes against 24 sources at once. 8 of them work without
+  an API key. hashbat checks files only: it never looks up or contacts IPs, domains or URLs.
 - One verdict per indicator. Sources that copy each other are not counted twice, and every claim
   names the source it came from.
 - Three levels of output: `-q` one line per indicator, a default analyst block with hashes,
@@ -15,8 +15,8 @@ First public release.
   techniques are kept apart from malware families, and names that only pulses give are weak.
 - Context from campaign reports (ATT&CK, threat groups, CVEs) is never shown as a fact about the
   file in the default view.
-- `hashbat` on its own opens an interactive menu: check indicators, local samples or the IOCs in
-  a report, hunt, watch, history, sources and keys, and the web interface.
+- `hashbat` on its own opens an interactive menu: check hashes, local samples or the hashes in a
+  report, hunt, watch, history, sources and keys, and the web interface.
 - Takes hashes on the command line, in files, logs and reports, or from a folder of samples,
   which are hashed locally and never uploaded.
 - `hashbat init` and `hashbat keys` add, list and remove API keys.

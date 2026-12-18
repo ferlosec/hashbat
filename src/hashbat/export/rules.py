@@ -35,18 +35,16 @@ def plain(text: str) -> str:
 
 
 def bad_files(findings: list[Finding]) -> list[Finding]:
-    return [f for f in findings if f.kind == "file" and f.rating == "malicious"]
+    return [f for f in findings if f.rating == "malicious"]
 
 
 def bad_hosts(findings: list[Finding]) -> dict[str, str]:
-    """Malicious addresses, domains and URLs, each with the reason it is here."""
+    """The C2s and delivery URLs of malicious files, each with the reason it is here."""
     out: dict[str, str] = {}
     for f in findings:
         if f.rating != "malicious":
             continue
         family = f.families[0].name if f.families else "malware"
-        if f.kind != "file":
-            out.setdefault(f.query, family)
         for item in f.network:
             value = item["value"]
             if item["kind"] == "c2":

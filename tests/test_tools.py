@@ -4,7 +4,6 @@ import csv
 import gzip
 import hashlib
 import json
-import socket
 
 import pytest
 
@@ -59,7 +58,7 @@ def test_hunt_merges_providers_and_applies_filters(engine, replies):
         "search/pulses": SourceError("HTTP 500"),
     })  # fmt: skip
     targets, notes = hunt.hunt(engine, "emotet", min_detections=5)
-    assert [t.value for t in targets] == [A, "45.9.148.3"] and notes["otx"] == "HTTP 500"
+    assert [t.value for t in targets] == [A] and notes["otx"] == "HTTP 500"  # the C2 address is not a file
     assert not hunt.hunt(engine, "rule:x", max_age=1)[0]
     with pytest.raises(ValueError):
         hunt.hunt(engine, "imphash:")
@@ -139,20 +138,6 @@ def test_fetched_samples_stay_wrapped(engine, monkeypatch, tmp_path):
     assert fetch.verify_gzip(tmp_path / "x.gz", hashlib.sha256(b"hi").hexdigest())
 
 
-@pytest.mark.parametrize("address", ["127.0.0.1", "10.0.0.8", "169.254.169.254", "::1"])
-def test_payload_urls_cannot_reach_inside(engine, monkeypatch, tmp_path, address):
-    monkeypatch.setattr(socket, "getaddrinfo", lambda *_: [(0, 0, 0, "", (address, 0))])
-    with pytest.raises(SourceError, match="private address"):
-        fetch.payload(engine, "http://sneaky.com/x", tmp_path)
-
-
-def test_payload_is_saved_inert(engine, monkeypatch, tmp_path):
-    monkeypatch.setattr(socket, "getaddrinfo", lambda *_: [(0, 0, 0, "", ("93.184.216.34", 0))])
-    monkeypatch.setattr(Client, "download", lambda *_, **__: b"MZ payload")
-    path, target = fetch.payload(engine, "http://evil.com/../../x.exe", tmp_path)
-    assert path.parent == tmp_path and path.name == f"{target.value}.malware" and not path.stat().st_mode & 0o111
-
-
 @pytest.fixture
 def findings(book):
     links = [{"kind": "c2", "value": "45.9.148.3:8443"}, {"kind": "c2", "value": "evil.com"},
@@ -206,7 +191,6 @@ def scored(monkeypatch, engine):
     def check(self, target, progress=None):
         asked.append(target.value)
         finding = Finding(target.value, comment=target.comment, rating="malicious", score=len(asked) * 10)
-        finding.kind = target.kind if target.is_host else "file"
         if target.value == A:
             finding.network = [{"kind": "c2", "value": "45.9.148.3:1"}]
         return finding
@@ -225,32 +209,27 @@ def test_append_skips_what_is_there_and_refuses_odd_columns(scored, tmp_path):
     assert cli.main([B, "-o", str(out), "--append"]) == 2 and out.read_text() == "other,columns\n"
 
 
-def test_sort_limit_and_follow(scored, capsys):
+def test_sort_and_limit(scored, capsys):
     assert cli.main([B, "c3" * 32, A, "--json", "--sort", "score", "--limit", "2", "-j", "1"]) == 0
     assert [json.loads(line)["score"] for line in capsys.readouterr().out.splitlines()] == [20, 10]
-    scored.clear()
-    assert cli.main([A, "--json", "--follow"]) == 0 and scored == [A, "45.9.148.3"]
 
 
-def test_only_hashes_are_checked_unless_asked_for_hosts(scored, tmp_path, capsys):
+def test_only_file_hashes_are_checked(scored, tmp_path, capsys):
     (tmp_path / "log.txt").write_text(f"{A} talked to evil[.]com\n")
-    cli.main(["-f", "log.txt", "--json"])
+    cli.main(["-f", str(tmp_path / "log.txt"), "--json"])
     assert scored == [A]
-    scored.clear()
-    cli.main(["hosts", "-f", "log.txt", "--json"])
-    assert scored == ["evil.com"]
     assert cli.main(["evil.com"]) == 2 and "not a valid SHA-256" in capsys.readouterr().err
-    assert cli.main(["hosts", A]) == 2 and "is a hash" in capsys.readouterr().err
+    assert cli.main(["hosts", "evil.com"]) == 2  # no such command any more: two words that are not hashes
+    with pytest.raises(SystemExit):
+        cli.main([A, "--follow"])
 
 
 def test_watch_reports_only_changes(engine, monkeypatch):
     posted = []
     monkeypatch.setattr(Client, "request", lambda self, *a, **k: posted.append(k["json"]["text"]))
-    monkeypatch.setattr(
-        Engine, "check", lambda self, t, p=None: Finding(t.value, kind="domain", change="now known to x")
-    )
-    watch.run(engine, [Target("evil.com")], lambda f: None, every=300, once=True, webhook="https://hook.test")
-    assert len(posted) == 1 and "evil[.]com" in posted[0]
+    monkeypatch.setattr(Engine, "check", lambda self, t, p=None: Finding(t.value, change="now known to x"))
+    watch.run(engine, [Target(A)], lambda f: None, every=300, once=True, webhook="https://hook.test")
+    assert len(posted) == 1 and A in posted[0] and "now known to x" in posted[0]
     assert watch.period("6h") == 21600
     for wrong in ("0m", "soon", "5"):
         with pytest.raises(ValueError):

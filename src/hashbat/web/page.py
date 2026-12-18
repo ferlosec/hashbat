@@ -19,12 +19,10 @@ FLAGS = {
     "byovd": "BYOVD driver", "abusable": "legitimate but abusable", "bad-bootloader": "bad bootloader",
     "contested": "contested", "live-delivery": "live delivery URL", "known-software": "known software",
     "hollow": "identifies nothing", "expired-cert": "expired certificate", "vendor-trusted": "trusted vendor file",
-    "c2-server": "C2 server", "tor-exit": "Tor exit", "new-domain": "new domain", "scanner": "internet scanner",
-    "known-service": "known service", "popular": "popular site", "drop-listed": "on the DROP list",
 }  # fmt: skip
 LINKS = {
-    "c2": "C2", "delivery": "delivery", "contacted": "contacted", "resolves": "address", "hosts": "host name",
-    "sample": "sample", "served": "served on",
+    "c2": "C2", "delivery": "delivery", "contacted": "contacted", "sample": "sample", "served": "served on",
+    "embedded": "in file",
 }  # fmt: skip
 HEAD = """<!doctype html>
 <html lang="en">
@@ -98,15 +96,6 @@ def facts(f: dict[str, Any]) -> str:
         ("Product", x.get("product")),
         ("Signer", x.get("signer")),
         ("Compiled", x.get("compiled")),
-        ("Network", ", ".join(filter(None, [x.get("asn") and f"AS{x['asn']}", x.get("as_name"), x.get("prefix"),
-                                            x.get("country")]))),
-        ("Registered", ", ".join(filter(None, [x.get("created"), x.get("registrar")]))),
-        ("Expires", x.get("expires")),
-        ("Reverse DNS", x.get("reverse_dns")),
-        ("Open ports", x.get("ports")),
-        ("Software", x.get("software")),
-        ("Page title", x.get("page_title")),
-        ("Abuse contact", x.get("abuse_contact")),
         ("Detections", ", ".join(f"{v}: {n}" for v, n in list(f["engines"].items())[:8])),
         ("Reported", _said(f, "seen", list(f["origins"].get("seen", {})),
                            [" to ".join(filter(None, [f["first_seen"], f["last_seen"]]))])),

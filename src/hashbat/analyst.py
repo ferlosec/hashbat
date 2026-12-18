@@ -460,12 +460,12 @@ def line(console: Console, finding: Finding) -> None:
     agree, asked, _ = agreement(finding)
     style = STANCE.get({"malicious": MALICIOUS, "suspicious": SUSPICIOUS, "clean": BENIGN}.get(finding.rating, ""), "")
     text = Text(f"{finding.rating.upper()} {finding.score}", style=Style.parse(f"bold {style}".strip()))
-    shown = short_hash(finding.query) if finding.kind == "file" else clean(defang(finding.query), 80)
+    shown = short_hash(finding.query)
     parts = [shown]
     if finding.families:
         lead = finding.families[0]
         parts.append(clean(lead.name, 40) + (" (weak)" if lead.weak else ""))
-    if finding.kind == "file" and (kind := short_type(finding.facts)):
+    if kind := short_type(finding.facts):
         parts.append(kind)
     if asked:
         parts.append(f"{agree}/{asked} sources")

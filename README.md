@@ -4,12 +4,12 @@
 ![Works without keys](https://img.shields.io/badge/API%20keys-optional-6d28d9)
 
 ```text
-   _  _       __          __
- _| || |_    /  \_/\__/\_/  \       __               __    __          __
-|_  __  _|  /__   (o  o)   __\     / /_  ____ ______/ /_  / /_  ____ _/ /_
- _| || |_      \_/  \/  \_/       / __ \/ __ `/ ___/ __ \/ __ \/ __ `/ __/
-|_  __  _|          ''           / / / / /_/ (__  ) / / / /_/ / /_/ / /_
-  |_||_|                        /_/ /_/\__,_/____/_/ /_/_.___/\__,_/\__/
+    __          __
+   /  \_/\__/\_/  \       __               __    __          __
+  /__   (o  o)   __\     / /_  ____ ______/ /_  / /_  ____ _/ /_
+     \_/  \/  \_/       / __ \/ __ `/ ___/ __ \/ __ \/ __ `/ __/
+          ''           / / / / /_/ (__  ) / / / /_/ / /_/ / /_
+                      /_/ /_/\__,_/____/_/ /_/_.___/\__,_/\__/
 
   hashbat | online checker for file hashes
   ping the dark, read the echoes
@@ -42,7 +42,7 @@ It knows 24 sources for files. Those in **bold** work without an API key.
 | | |
 |---|---|
 | Antivirus | [VirusTotal](https://www.virustotal.com), [Kaspersky OpenTIP](https://opentip.kaspersky.com), [MetaDefender](https://metadefender.com), [PolySwarm](https://polyswarm.network), **[Team Cymru MHR](https://hash.cymru.com)** |
-| Malware feeds | [MalwareBazaar](https://bazaar.abuse.ch), [ThreatFox](https://threatfox.abuse.ch), [URLhaus](https://urlhaus.abuse.ch), [YARAify](https://yaraify.abuse.ch), **[Feodo Tracker](https://feodotracker.abuse.ch)** |
+| Malware feeds | [MalwareBazaar](https://bazaar.abuse.ch), [ThreatFox](https://threatfox.abuse.ch), [URLhaus](https://urlhaus.abuse.ch), [YARAify](https://yaraify.abuse.ch) |
 | Sandboxes | [Hybrid Analysis](https://hybrid-analysis.com), [Triage](https://tria.ge), [Joe Sandbox](https://www.joesandbox.com), [Intezer](https://analyze.intezer.com), **[FileScan.IO](https://www.filescan.io)** |
 | Community | **[AlienVault OTX](https://otx.alienvault.com)**, **[Maltiverse](https://maltiverse.com)**, **[urlscan.io](https://urlscan.io)**, [Valhalla](https://valhalla.nextron-systems.com) |
 | Repositories | [MalShare](https://malshare.com), [VirusShare](https://virusshare.com), [MWDB](https://mwdb.cert.pl) |
@@ -72,7 +72,7 @@ The same check on the web page, from `hashbat serve`:
   samples, which are hashed locally and never uploaded.
 - **Interactive menu.** Run `hashbat` alone to check, hunt, watch or manage keys from one menu.
   Commands and pipes work the same as ever for scripts.
-- **Three levels of detail.** `-q` gives one line per indicator, the default a short analyst
+- **Three levels of detail.** `-q` gives one line per hash, the default a short analyst
   block with the source of every claim, and `-v` everything, with pivot links and next commands.
 - **Families you can trust.** Antivirus and feed names are normalised to one family, aliases are
   merged, and tools and techniques are told apart from malware. Names only from pulses are
@@ -81,7 +81,6 @@ The same check on the web page, from `hashbat serve`:
   campaign reports appear under "campaign context", never as facts about the file.
 - **Honest gaps.** A source that failed says why and what to do. A failure never looks like a
   clean result.
-- **Follow the trail.** `--follow` checks a bad file's C2 hosts and delivery URLs next.
 - **Exports for every tool.** HTML, CSV, JSON, STIX 2.1, MISP, ATT&CK Navigator, YARA, Sigma,
   KQL, Splunk, Suricata and plain blocklists.
 - **Hunting and monitoring.** Hunt by family, imphash or technique, triage VirusTotal
@@ -170,18 +169,15 @@ To see it work on known malware, choose option 2 and give it one of the demo fil
 
 hashbat works straight after installation, without signing up anywhere. These sources need no key:
 
-| For | Source | Adds |
-|---|---|---|
-| Hashes | AlienVault OTX | Community reports, families, ATT&CK techniques. Throttled without a key |
-| Hashes | Maltiverse | Aggregated blocklists. Lower limit without a key |
-| Hashes | FileScan.IO | Emulation verdicts and families |
-| Hashes | urlscan.io | Pages that served the file. Lower limit without a key |
-| Hashes | Team Cymru MHR | Antivirus detection rate |
-| Hashes | CIRCL hashlookup | Known software |
-| Hashes | LOLDrivers, Bootloaders.io | Abusable drivers and revoked bootloaders |
-| Hosts | OTX, Maltiverse, urlscan.io, GreyNoise | Reports, blocklists, scans and known scanners |
-| Hosts | Feodo Tracker, Spamhaus DROP, SANS ISC DShield | C2 servers, criminal networks, attack reports |
-| Hosts | Shodan InternetDB, RDAP, DNS, Team Cymru ASN, Tor exit list | Open ports, owner, age and addresses |
+| Source | Adds |
+|---|---|
+| AlienVault OTX | Community reports, families, ATT&CK techniques. Throttled without a key |
+| Maltiverse | Aggregated blocklists. Lower limit without a key |
+| FileScan.IO | Emulation verdicts and families |
+| urlscan.io | Pages that served the file. Lower limit without a key |
+| Team Cymru MHR | Antivirus detection rate |
+| CIRCL hashlookup | Known software |
+| LOLDrivers, Bootloaders.io | Abusable drivers and revoked bootloaders |
 
 Until you add a key, each run starts with one line and then carries on:
 
@@ -246,7 +242,6 @@ hashbat waits and tries again instead, and counts down while it does. The daily 
 | `hashbat hunt <query>` | Find samples and C2s by family, rule, threat group, ATT&CK technique or imphash |
 | `hashbat retrohunt <id>` | Triage the matches of a VirusTotal retrohunt |
 | `hashbat watch -f <file>` | Check again later and report what changed |
-| `hashbat hosts <ip, domain or URL>` | The same check for hosts, see [below](#checking-hosts) |
 | `hashbat history <hash>` | Show how a rating moved over time |
 | `hashbat fetch <hash>` | Download a sample, still locked in its archive |
 | `hashbat serve` | Run the web interface and JSON API |
@@ -258,12 +253,12 @@ hashbat waits and tries again instead, and counts down while it does. The daily 
 Run `hashbat` with no arguments in a terminal and it shows the banner, then:
 
 ```text
-  [1] Check hashes, IPs, domains or URLs
+  [1] Check file hashes
   [2] Check local files or a folder of samples
-  [3] Extract and check IOCs from a report or log file
+  [3] Extract and check hashes from a report or log file
   [4] Hunt samples (family, imphash, YARA rule, actor)
-  [5] Watch indicators and report changes
-  [6] History of an indicator
+  [5] Watch hashes and report changes
+  [6] History of a hash
   [7] Sources and API keys
   [8] Start the web interface
   [h] Help    [q] Quit
@@ -272,7 +267,7 @@ hashbat>
 ```
 
 - Pick an option by number. Each one asks only for what it needs, and after a result asks again.
-- At the check prompt one indicator runs as soon as you press Enter. Paste several lines and
+- At the check prompt one hash runs as soon as you press Enter. Paste several lines and
   hashbat waits for an empty line, so a long list can arrive in pieces, then checks them together.
 - Paste a hash, IP, domain or URL straight at `hashbat>` to check it at once.
 - `m` or `menu` goes back to the main menu, `q` quits from any prompt, and Ctrl-C goes back one
@@ -280,7 +275,7 @@ hashbat>
 - The up arrow brings back earlier input from the session, and Tab completes file names.
 - Option 7 lists the sources and adds, replaces or removes API keys.
 
-`hashbat check` or `hashbat hosts` with nothing else asks for indicators straight away. With any
+`hashbat check` with nothing else asks for hashes straight away. With any
 input on the command line, or when stdin is not a terminal, there is no menu, so scripts and pipes
 work as before.
 
@@ -296,11 +291,8 @@ hashbat -f incident.log
 # A folder of samples. Only their hashes are sent
 hashbat -s ~/malware/case34
 
-# Check a bad file, then its C2 hosts and delivery URLs
-hashbat <hash> --follow
-
 # Write a report and detection rules
-hashbat -f iocs.csv -o report.html -o rules.yar -o hunt.kql
+hashbat -f hashes.csv -o report.html -o rules.yar -o hunt.kql
 
 # Add to yesterday's results and skip what they already hold
 hashbat -f daily.log -o all.csv --append
@@ -319,13 +311,13 @@ hashbat watch -f open-cases.txt --every 6h --webhook https://hooks.example.org/â
 
 ## What it shows
 
-Three levels. `-q` prints one line per indicator for bulk triage:
+Three levels. `-q` prints one line per hash for bulk triage:
 
 ```text
 MALICIOUS 80  304c5285â€¦91dd1  Metasploit (weak)  pe64  3/8 sources  first 2026-12-10
 ```
 
-The default is one block per indicator, about 8 to 15 lines, with only the lines that have
+The default is one block per hash, about 8 to 15 lines, with only the lines that have
 something to say. Every line names the source of each claim in brackets, such as `[filescan]`:
 
 | Line | Content |
@@ -399,10 +391,10 @@ Output of `hashbat check -h`, from hashbat 1.0.0 on Python 3.14. Every other com
     usage: hashbat check [-h] [--no-banner] [-s PATH] [-f FILE] [--dups] [-o FILE]
                          [--append] [--json] [-v] [-q]
                          [--sort {score,family,comment,seen}] [--limit N] [-j N]
-                         [--fail-on {suspicious,malicious}] [--follow [N]]
-                         [--vt-comment TEXT] [--vt-rescan] [-c PATH] [--only A,B]
-                         [--skip A,B] [--deep] [--wait-quota] [--vt-wait-quota]
-                         [--cache FILE] [--no-cache] [--refresh] [--debug]
+                         [--fail-on {suspicious,malicious}] [--vt-comment TEXT]
+                         [--vt-rescan] [-c PATH] [--only A,B] [--skip A,B] [--deep]
+                         [--wait-quota] [--vt-wait-quota] [--cache FILE] [--no-cache]
+                         [--refresh] [--debug]
                          [HASH ...]
     
     positional arguments:
@@ -430,7 +422,7 @@ Output of `hashbat check -h`, from hashbat 1.0.0 on Python 3.14. Every other com
                             already hold
       --json                print JSON Lines instead of text
       -v, --verbose         show everything: campaign context, scoring, links
-      -q, --quiet           one line per indicator, for triage in bulk
+      -q, --quiet           one line per hash, for triage in bulk
       --sort {score,family,comment,seen}
                             order the results, which are then shown all at the end
       --limit N             stop after N lookups
@@ -438,9 +430,7 @@ Output of `hashbat check -h`, from hashbat 1.0.0 on Python 3.14. Every other com
       --fail-on {suspicious,malicious}
                             exit 3 if anything rates this or worse
     
-    going further:
-      --follow [N]          then check up to N C2 hosts, addresses and samples tied to
-                            each bad result (default 5)
+    VirusTotal:
       --vt-comment TEXT     post a PUBLIC VirusTotal comment on each file; fills in
                             {comment}, {family} and {rating}
       --vt-rescan           ask VirusTotal to scan each known file again
@@ -448,7 +438,7 @@ Output of `hashbat check -h`, from hashbat 1.0.0 on Python 3.14. Every other com
     sources and cache:
       --only A,B            query only these sources
       --skip A,B            leave these sources out
-      --deep                also fetch VirusTotal behaviour, related hosts and comments
+      --deep                also fetch VirusTotal behaviour, contacted hosts and comments
       --wait-quota          when a source runs out of quota, wait for more
       --vt-wait-quota       the same for VirusTotal only: wait and retry instead of
                             failing
@@ -457,19 +447,6 @@ Output of `hashbat check -h`, from hashbat 1.0.0 on Python 3.14. Every other com
       --refresh             ignore cached answers and store new ones
       --debug               log every request (keys are never logged)
 
-## Checking hosts
-
-File hashes are the main job. For the addresses that turn up next to them there is a separate
-command, with the same options and output:
-
-```bash
-hashbat hosts 45.9.148.3 evil[.]com
-hashbat hosts -f incident.log --only-resolving
-```
-
-It asks 16 sources, among them **[GreyNoise](https://www.greynoise.io)**, **[Shodan InternetDB](https://internetdb.shodan.io)**, **[SANS ISC DShield](https://isc.sans.edu)**, **[Spamhaus DROP](https://www.spamhaus.org/blocklists/do-not-route-or-peer/)**, **[urlscan.io](https://urlscan.io)**, [AbuseIPDB](https://www.abuseipdb.com), **RDAP**, **DNS**, **Team Cymru ASN**, **Tor exit list**.
-It shows the network owner, open ports, registrar, domain age, and whether the address is a
-Tor exit, a known scanner or a C2 server.
 
 ## Export formats
 
@@ -510,8 +487,7 @@ into environment variables such as `HASHBAT_VIRUSTOTAL_KEY`, which win.
 | Joe Sandbox | `joesandbox` | [User settings](https://jbxcloud.joesecurity.org) |
 | MalShare | `malshare` | [Register](https://malshare.com/register.php) |
 | MWDB | `mwdb` | [Profile, API keys](https://mwdb.cert.pl) |
-| AbuseIPDB | `abuseipdb` | [API](https://www.abuseipdb.com/account/api) |
-| Maltiverse, GreyNoise, urlscan.io | `maltiverse`, `greynoise`, `urlscan` | Optional, they raise the limits |
+| Maltiverse, urlscan.io | `maltiverse`, `urlscan` | Optional, they raise the limits |
 | VirusShare, Valhalla | `virusshare`, `valhalla` | By invitation or subscription |
 
 ## Configuration
@@ -600,7 +576,7 @@ the link it prints once; the token then lives in a cookie only that page can sen
 ## Before you use it on a live case
 
 Every lookup tells the queried services what you are interested in. A few options go
-further and contact the suspicious host itself or publish something. See
+further and publish something or download a sample. See
 [SECURITY.md](SECURITY.md) for which ones, and how to limit what leaves your machine.
 
 Answers are stored for 7 days, or 1 day if nobody knew the hash. Use `--refresh` to ask again.

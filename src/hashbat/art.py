@@ -1,4 +1,4 @@
-"""The mark: a hash and a bat, in plain ASCII for the terminal and as pixels for the web page and logo."""
+"""The mark: a bat and the name, in plain ASCII for the terminal, and the bat as pixels for the logo."""
 
 from __future__ import annotations
 
@@ -15,30 +15,16 @@ SLOGAN = "ping the dark, read the echoes"
 
 # 7-bit ASCII only, so that it survives every terminal, font and code page
 BANNER = (
-    r"   _  _       __          __",
-    r" _| || |_    /  \_/\__/\_/  \       __               __    __          __",
-    r"|_  __  _|  /__   (o  o)   __\     / /_  ____ ______/ /_  / /_  ____ _/ /_",
-    r" _| || |_      \_/  \/  \_/       / __ \/ __ `/ ___/ __ \/ __ \/ __ `/ __/",
-    r"|_  __  _|          ''           / / / / /_/ (__  ) / / / /_/ / /_/ / /_",
-    r"  |_||_|                        /_/ /_/\__,_/____/_/ /_/_.___/\__,_/\__/",
+    r"    __          __",
+    r"   /  \_/\__/\_/  \       __               __    __          __",
+    r"  /__   (o  o)   __\     / /_  ____ ______/ /_  / /_  ____ _/ /_",
+    r"     \_/  \/  \_/       / __ \/ __ `/ ___/ __ \/ __ \/ __ `/ __/",
+    r"          ''           / / / / /_/ (__  ) / / / /_/ / /_/ / /_",
+    r"                      /_/ /_/\__,_/____/_/ /_/_.___/\__,_/\__/",
 )
-HASH_END, BAT_END = 10, 32  # columns where the hash sign and the bat stop
-ART_WIDTH, CAPTION_WIDTH = 76, 50  # narrowest windows for the whole banner, and for its text alone
+ART_WIDTH, CAPTION_WIDTH = 66, 50  # narrowest windows for the whole banner, and for its text alone
 
-# The pixel version
-HASH = (
-    "..##..##..",
-    "..##..##..",
-    "##########",
-    "##########",
-    "..##..##..",
-    "..##..##..",
-    "##########",
-    "##########",
-    "..##..##..",
-    "..##..##..",
-)
-
+# The pixel version.
 # 'o' marks the eyes
 BAT = (
     "..........#...#..........",
@@ -91,20 +77,16 @@ def show(out: Console, version: str, ready: str) -> None:
 
 
 def svg(pixel: int = 12, ink: str = AMBER, wing: str = WING) -> str:
-    """The same mark as a standalone SVG."""
-    gap = 2
-    width = (len(HASH[0]) + gap + len(BAT[0])) * pixel
-    rects = []
-    for rows, shift, body in ((HASH, 0, ink), (BAT, len(HASH[0]) + gap, wing)):
-        for y, row in enumerate(rows):
-            for x, cell in enumerate(row):
-                if cell != ".":
-                    rects.append(
-                        f'<rect x="{(x + shift) * pixel}" y="{y * pixel}" width="{pixel}" height="{pixel}" '
-                        f'fill="{ink if cell == "o" else body}"/>'
-                    )
+    """The bat as a standalone SVG, its eyes in the accent colour."""
+    rects = [
+        f'<rect x="{x * pixel}" y="{y * pixel}" width="{pixel}" height="{pixel}" '
+        f'fill="{ink if cell == "o" else wing}"/>'
+        for y, row in enumerate(BAT)
+        for x, cell in enumerate(row)
+        if cell != "."
+    ]
     return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {len(BAT) * pixel}" '
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {len(BAT[0]) * pixel} {len(BAT) * pixel}" '
         f'shape-rendering="crispEdges" role="img" aria-label="hashbat">' + "".join(rects) + "</svg>\n"
     )
 

@@ -49,7 +49,7 @@ def _list(items: Iterable[str]) -> str:
 
 
 def _card(f: Finding) -> str:
-    name = f.query if f.kind == "file" else defang(f.query)
+    name = f.query
     links = {e.source: e.link for e in f.echoes if e.state == HIT and e.link.startswith("https://")}
 
     def source(key: str) -> str:
@@ -80,9 +80,8 @@ def _card(f: Finding) -> str:
     row("Detections", _list(f"{_t(v)}: {_t(n)}" for v, n in f.engines.items()) if f.engines else "")
     for kind in ("sha256", "sha1", "md5"):
         row(kind.upper(), f"<code>{f.hashes[kind]}</code>" if kind in f.hashes else "")
-    labels = {"file_type": "File type", "product": "Product", "signer": "Signer", "compiled": "Compiled", "imphash": "Imphash",
-              "country": "Country", "as_name": "Network", "registrar": "Registrar", "created": "Registered", "ports": "Open ports",
-              "software": "Software", "abuse_contact": "Abuse contact"}  # fmt: skip
+    labels = {"file_type": "File type", "product": "Product", "signer": "Signer", "compiled": "Compiled",
+              "imphash": "Imphash"}  # fmt: skip
     for key, label in labels.items():
         row(label, f"{_t(f.facts[key])} {_soft(basis(f, 'facts', [key]))}" if f.facts.get(key) else "")
     row("Size", _t(size(f.facts["size"])) if f.facts.get("size") else "")
@@ -153,7 +152,7 @@ def write_html(findings: list[Finding], out: TextIO) -> None:
             + "</tr>"
         )
         for f in ranked:
-            name = f.query if f.kind == "file" else defang(f.query)
+            name = f.query
             family = _t(f.families[0].name) if f.families else ""
             out.write(
                 f'<tr><td><a href="#{escape(f.query)}"><code>{_t(name)}</code></a></td><td>{f.rating}</td>'

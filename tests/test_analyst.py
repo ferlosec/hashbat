@@ -297,7 +297,7 @@ def test_signer_network_and_alerts():
     assert lines_of(text, "AV")[0].count("Vendor") == 5 and "+2 more" in lines_of(text, "AV")[0]
     network = lines_of(text, "NETWORK")[0]
     assert network.count("C2 10[.]0[.]0[.]") == 5 and network.endswith("+2 more")
-    assert "NEXT: hashbat hosts 10.0.0.0  from [virustotal]" in text
+    assert "hashbat hosts" not in text  # hashbat checks files only, so no host is offered as a next step
     assert "[!] Signed with a revoked certificate [virustotal]" in text
     assert "[!] CVE-2024-1 exploited [CISA KEV]" in text  # tied to the file by a source, not by a pulse
     console = Console(file=io.StringIO(), width=200, force_terminal=True, color_system="truecolor")
@@ -316,12 +316,10 @@ def test_commands_are_runnable_and_quoted():
     echo = Echo("triage", HIT, MALICIOUS, 1, families={"Cobalt Strike": 1}, facts={"imphash": "abc"},
                 network=[{"kind": "contacted", "value": "https://evil.com/a?b=1&c=2"}, {"kind": "c2", "value": "https://evil.com/$(rm -rf ~)"}])  # fmt: skip
     found = finding_with(echo)
-    assert list(commands(found)) == [
-        "hashbat hunt --imphash abc",
-        "hashbat hosts 'https://evil.com/a?b=1&c=2'",  # $(...) does not parse as an indicator, so no command
-        "hashbat hunt --family 'Cobalt Strike'",
-    ]
-    assert found.leads[:3] == list(commands(found))
+    assert list(commands(found)) == ["hashbat hunt --imphash abc", "hashbat hunt --family 'Cobalt Strike'"]
+    echo.facts["imphash"] = "abc; rm -rf ~"
+    assert list(commands(finding_with(echo)))[0] == "hashbat hunt --imphash 'abc; rm -rf ~'"
+    assert found.leads[:2] == list(commands(found))
 
 
 def test_hunt_takes_the_field_as_an_option(monkeypatch):

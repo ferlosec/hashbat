@@ -76,17 +76,7 @@ joesandbox = ""
 #   Free: limited free plan. Limit: depends on your plan.
 intezer = ""
 
-# AbuseIPDB: crowd reports of attacks, for IP addresses
-#   Sign up: https://www.abuseipdb.com/register
-#   Free: yes. Limit: 1,000 checks a day.
-abuseipdb = ""
-
-# GreyNoise: internet-wide scanners, for IP addresses; works without a key
-#   Sign up: https://viz.greynoise.io/signup
-#   Free: yes, optional. Limit: 50 lookups a week with a business address, 10 a day without a key.
-greynoise = ""
-
-# urlscan.io: recent page scans; works without a key, with a lower limit
+# urlscan.io: page scans that served the file; works without a key, with a lower limit
 #   Sign up: https://urlscan.io/user/signup
 #   Free: yes, optional. Limit: shown on https://urlscan.io/user/quotas/.
 urlscan = ""
@@ -107,14 +97,6 @@ valhalla = ""
 #   hashlookup   CIRCL hashlookup, known software: https://hashlookup.circl.lu
 #   loldrivers   LOLDrivers, vulnerable Windows drivers: https://www.loldrivers.io
 #   bootloaders  Bootloaders.io, revoked bootloaders: https://www.bootloaders.io
-#   feodo        Feodo Tracker, botnet command servers: https://feodotracker.abuse.ch
-#   spamhaus     Spamhaus DROP, criminal networks: https://www.spamhaus.org
-#   shodan       Shodan InternetDB, open ports: https://internetdb.shodan.io
-#   dshield      SANS ISC DShield, attack reports: https://isc.sans.edu
-#   dns          DNS, addresses: https://dns.google
-#   asn          Team Cymru ASN, network owner: https://www.team-cymru.com
-#   rdap         RDAP, registrar and domain age: https://rdap.org
-#   tor          Tor exit list, Tor exits: https://check.torproject.org
 
 [virustotal]
 vt_requests_per_minute = 4   # the free API allows 4. Raise it if you have a premium key

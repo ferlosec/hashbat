@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import base64
 from typing import Any
 
 from ..dates import day, seen
@@ -132,55 +131,6 @@ class VirusTotal(Source):
                 }
                 for c in comments[:3]
             ]
-
-
-class VirusTotalHost(VirusTotal):
-    about = "Engine verdicts for hosts and URLs; DNS history and related files with --deep"
-    accepts = ("url", "domain", "ip")
-
-    def lookup(self, kind: str, value: str) -> Echo:
-        identity = base64.urlsafe_b64encode(value.encode()).decode().rstrip("=") if kind == "url" else value
-        path = {"ip": "ip_addresses", "domain": "domains", "url": "urls"}[kind] + f"/{identity}"
-        a = self.ask(path)["attributes"]
-        stats = a.get("last_analysis_stats") or {}
-        bad = stats.get("malicious", 0) + stats.get("suspicious", 0)
-        total = bad + stats.get("undetected", 0) + stats.get("harmless", 0)
-        stance, confidence = engines(bad, total)
-        echo = self.echo(
-            stance=stance,
-            confidence=confidence if bad else 0.3,
-            detections=(bad, total),
-            headline=f"{bad}/{total} engines" + (f", reputation {a['reputation']}" if a.get("reputation") else ""),
-            link=f"https://www.virustotal.com/gui/{ {'ip': 'ip-address'}.get(kind, kind) }/{identity}",
-            tags=uniq([*(a.get("tags") or []), *(a.get("categories") or {}).values()]),
-            facts=facts(
-                country=a.get("country"),
-                as_name=a.get("as_owner"),
-                asn=a.get("asn"),
-                registrar=a.get("registrar"),
-                created=day(a.get("creation_date")),
-                page_title=a.get("title"),
-                final_url=a.get("last_final_url") if a.get("last_final_url") != value else None,
-            ),
-            network=[
-                {"kind": "resolves", "value": r["value"]}
-                for r in a.get("last_dns_records") or []
-                if r.get("type") in ("A", "AAAA")
-            ],
-            last_seen=seen(a.get("last_analysis_date")),
-        )
-        if self.config.deep and kind != "url":
-            other = "ip_address" if kind == "domain" else "host_name"
-            link = "resolves" if kind == "domain" else "hosts"
-            for row in self.more(f"{path}/resolutions", limit=10):
-                if found := (row.get("attributes") or {}).get(other):
-                    echo.network.append({"kind": link, "value": found})
-            echo.network += [
-                {"kind": "sample", "value": r["id"]}
-                for r in self.more(f"{path}/communicating_files", limit=10)
-                if r.get("id")
-            ]
-        return echo
 
 
 class MetaDefender(Source):

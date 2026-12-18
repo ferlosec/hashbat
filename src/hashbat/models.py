@@ -16,7 +16,7 @@ ERROR = "error"  # the source did not give a usable answer
 SKIPPED = "skipped"  # we never asked (no key, or no usable hash type)
 
 # How another indicator relates to this one, strongest first
-LINKS = ("c2", "delivery", "resolves", "hosts", "contacted", "served", "embedded", "sample")
+LINKS = ("c2", "delivery", "contacted", "served", "embedded", "sample")
 
 # Finding ratings, worst first
 RATINGS = ("malicious", "suspicious", "inconclusive", "unknown", "clean")
@@ -24,7 +24,7 @@ RATINGS = ("malicious", "suspicious", "inconclusive", "unknown", "clean")
 # Pseudo-source for what we read from a file ourselves
 LOCAL = "local"
 # These describe any file or host at all, so an answer from them does not make it "known"
-CONTEXT = frozenset({LOCAL, "dns", "asn", "rdap", "tor"})
+CONTEXT = frozenset({LOCAL})
 
 # Echo stances: which way a hit leans
 MALICIOUS = "malicious"
@@ -104,7 +104,7 @@ class Family:
 @dataclass
 class Finding:
     query: str
-    kind: str = "file"  # file | ip | domain | url
+    kind: str = "file"
     comment: str = ""
     hashes: dict[str, str] = field(default_factory=dict)
     rating: str = "unknown"  # malicious | suspicious | clean | inconclusive | unknown

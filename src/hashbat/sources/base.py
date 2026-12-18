@@ -22,7 +22,11 @@ NO_KEY = "needs key"
 BAD_KEY = "invalid key"
 KEY_REJECTED = "key rejected"
 TEST_FILE = "ed01ebfbc9eb5bbea545af4d01bf5f1071661840480439c6e5babe8e080e41aa"  # WannaCry, known nearly everywhere
-TEST_HOST = "8.8.8.8"
+TEST_HASHES = {
+    "sha256": TEST_FILE,
+    "sha1": "5ff465afaabcbf0150d1a3ab2c2e74f3a4426467",
+    "md5": "84c82835a5d21bbcf75a61706d8ab549",
+}
 
 _CVE = re.compile(r"\bCVE-\d{4}-\d{4,7}\b", re.I)
 
@@ -92,7 +96,8 @@ class Source:
 
     def probe(self) -> None:
         """One call that proves the key works. Raises KeyRejected if it does not."""
-        self.lookup(*(("sha256", TEST_FILE) if "sha256" in self.accepts else ("ip", TEST_HOST)))
+        kind = self.accepts[0]
+        self.lookup(kind, TEST_HASHES[kind])
 
     def get(self, url: str, **kwargs: Any) -> Any:
         return self.call("GET", url, **kwargs)

@@ -1,29 +1,20 @@
-"""Bringing a sample or payload home, carefully.
+"""Bringing a sample home, carefully.
 
 Nothing fetched is ever opened or run. Samples from malware collections stay in
-the encrypted or compressed wrapper they arrive in. Payloads taken straight
-from a URL are saved under their hash with a `.malware` suffix and no execute
-permission.
+the encrypted or compressed wrapper they arrive in.
 """
 
 from __future__ import annotations
 
 import gzip
 import hashlib
-import ipaddress
 import os
-import shutil
-import socket
-import subprocess
-import sys
 from pathlib import Path
 
 from .engine import Engine
-from .localfile import describe
 from .net import NotFound, SourceError
 from .sources.abusech import MalwareBazaar
 from .sources.sandboxes import HybridAnalysis
-from .targets import Target, host_of
 
 LIMIT = 100 * 1024 * 1024
 
@@ -67,48 +58,6 @@ def sample(engine: Engine, sha256: str, folder: Path) -> tuple[Path, str]:
         except (SourceError, NotFound) as exc:
             problems.append(f"Hybrid Analysis: {exc or 'not found'}")
     raise SourceError("; ".join(problems) or "needs an abusech or hybridanalysis key")
-
-
-def ping(host: str) -> str:
-    """Whether a host answers one ICMP echo, using the system's own ping."""
-    program = shutil.which("ping")
-    if not program:
-        return "no ping program here"
-    windows = sys.platform == "win32"
-    command = [program, "-n" if windows else "-c", "1", "-w" if windows else "-W", "2000" if windows else "2", host]
-    try:
-        done = subprocess.run(command, capture_output=True, timeout=6, check=False)  # noqa: S603
-    except (subprocess.TimeoutExpired, OSError):
-        return "no reply"
-    return "answers" if done.returncode == 0 else "no reply"
-
-
-def _refuse_internal(host: str) -> None:
-    """A hostile link must not be able to point us at our own network."""
-    try:
-        found = {str(row[4][0]) for row in socket.getaddrinfo(host, None)}
-    except OSError:
-        raise SourceError("the host does not resolve") from None
-    if not all(ipaddress.ip_address(a.split("%")[0]).is_global for a in found):
-        raise SourceError("the host points at a private address")
-
-
-def payload(engine: Engine, url: str, folder: Path) -> tuple[Path, Target]:
-    """Download what a URL serves. This contacts the attacker's server directly."""
-    if not url.lower().startswith(("http://", "https://")):
-        raise SourceError("only http and https can be fetched")
-    if not engine.client.proxy:
-        _refuse_internal(host_of(url))
-    try:
-        data = engine.client.download(
-            "GET", url, limit=LIMIT, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
-        )
-    except NotFound:
-        raise SourceError("the payload is gone (HTTP 404)") from None
-    if not data:
-        raise SourceError("the server sent an empty reply")
-    path = _save(folder, f"{hashlib.sha256(data).hexdigest()}.malware", data)
-    return path, describe(data, f"from {url[:150]}", url.split("?")[0].rsplit("/", 1)[-1])
 
 
 def verify_gzip(path: Path, sha256: str) -> bool:

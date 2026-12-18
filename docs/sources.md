@@ -24,11 +24,10 @@ OTX and Maltiverse accept an optional key that raises their limits. Anonymous OT
 access is throttled often, and Maltiverse allowed 20 anonymous lookups
 per half day or so when last checked, so get both keys if you check batches.
 
-GreyNoise and urlscan.io also take an optional key.
+urlscan.io also takes an optional key.
 
-Team Cymru and DNS are asked through Google's DNS-over-HTTPS service, so they work
-behind a proxy and never touch an attacker's name server from your network. It also means
-Google sees those lookups. Add `cymru`, `dns` and `asn` to `disabled` to avoid that.
+Team Cymru is asked through Google's DNS-over-HTTPS service, so it works behind a proxy.
+It also means Google sees those lookups. Add `cymru` to `disabled` to avoid that.
 
 ## Files, key needed
 
@@ -57,36 +56,9 @@ Add one config block per server. Names must differ, and become `misp-<name>` and
 
 | Source | Config block | Adds | Takes | Weight |
 |---|---|---|---|---|
-| `misp` MISP | `[[misp]]` | Events, threat actors, galaxy clusters | hashes and hosts | 0.85 |
+| `misp` MISP | `[[misp]]` | Events, threat actors, galaxy clusters | all hashes | 0.85 |
 | `cape` CAPEv2 | `[[cape]]` | Sandbox score and family | all hashes | 0.85 |
 | `hashlookup-<name>` hashlookup | `[[hashlookup]]` | Your gold images and allowlists | all hashes | 0.85 |
-
-## Hosts, no key needed
-
-| Source | Adds | Takes | Weight |
-|---|---|---|---|
-| `feodo` Feodo Tracker | Confirmed botnet command servers | IP | 0.95 |
-| `spamhaus` Spamhaus DROP | Hijacked and criminal networks | IP | 0.90 |
-| `greynoise` GreyNoise | Internet-wide scanners, common business services | IP | 0.80 |
-| `shodan` Shodan InternetDB | Open ports, software, known flaws | IP | 0.75 |
-| `maltiverse` Maltiverse | Aggregated blocklists | IP, domain, URL | 0.70 |
-| `dshield` SANS ISC DShield | Attack reports and feed listings | IP | 0.65 |
-| `otx` AlienVault OTX | Pulses, and whether the site is popular | IP, domain, URL | 0.60 |
-| `urlscan` urlscan.io | Recent public scans | IP, domain, URL | 0.50 |
-| `rdap` RDAP | Registrar, age, owner, abuse contact | IP, domain | 0.45 |
-| `dns`, `asn`, `tor` | Addresses, network owner, Tor exit status | IP (`dns`: domain too) | 0.10 |
-
-## Hosts, key needed
-
-| Source | Config key | Adds | Takes | Weight |
-|---|---|---|---|---|
-| `virustotal` VirusTotal | `virustotal` | Engine verdicts; DNS history and samples with `--deep` | IP, domain, URL | 0.95 |
-| `threatfox` ThreatFox | `abusech` | Command servers and their malware | IP, domain, URL | 0.92 |
-| `urlhaus` URLhaus | `abusech` | Malware URLs and their payloads | IP, domain, URL | 0.90 |
-| `abuseipdb` AbuseIPDB | `abuseipdb` | Crowd reports of attacks | IP | 0.80 |
-
-A URL is also checked through its host. Those answers count for less, and a popular host
-never clears a URL.
 
 ## Reference data
 

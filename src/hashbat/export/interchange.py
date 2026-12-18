@@ -57,11 +57,10 @@ def write_stix(findings: list[Finding], out: TextIO) -> None:
                 pattern = add({"type": "attack-pattern", "id": _id("attack-pattern", technique), "name": name or technique,
                                "external_references": [reference]})  # fmt: skip
                 relate(malware, "uses", pattern)
-        if f.kind == "file":
-            tests = " OR ".join(f"file:hashes.'{STIX_HASH[k]}' = '{v}'" for k, v in f.hashes.items())
-            indicator = indicate(f.names[0] if f.names else f.query, f"[{tests}]", f.score, f.summary)
-            if malware:
-                relate(indicator, "indicates", malware)
+        tests = " OR ".join(f"file:hashes.'{STIX_HASH[k]}' = '{v}'" for k, v in f.hashes.items())
+        indicator = indicate(f.names[0] if f.names else f.query, f"[{tests}]", f.score, f.summary)
+        if malware:
+            relate(indicator, "indicates", malware)
     paths = {"domain": "domain-name:value", "url": "url:value"}
     for value, why in bad_hosts(findings).items():
         kind = classify(value) or "url"
@@ -78,13 +77,8 @@ def write_misp(findings: list[Finding], out: TextIO) -> None:
     for f in findings:
         actionable = f.rating == "malicious"
         note = f"{f.rating} {f.score}/100. {f.comment}".strip()
-        if f.kind == "file":
-            for kind, value in f.hashes.items():
-                attributes.append({"type": kind, "category": "Payload delivery", "value": value, "to_ids": actionable,
-                                   "comment": note})  # fmt: skip
-        else:
-            kind = {"ip": "ip-dst"}.get(f.kind, f.kind)
-            attributes.append({"type": kind, "category": "Network activity", "value": f.query, "to_ids": actionable,
+        for kind, value in f.hashes.items():
+            attributes.append({"type": kind, "category": "Payload delivery", "value": value, "to_ids": actionable,
                                "comment": note})  # fmt: skip
         if actionable:
             for cve in f.cves:

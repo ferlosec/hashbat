@@ -18,11 +18,10 @@ from hashbat.engine import Engine
 from hashbat.exploits import CveBook
 from hashbat.models import ERROR, HIT, LOCAL, MALICIOUS, MISS, SKIPPED, Echo
 from hashbat.net import Client, KeyRejected, NotFound, Pacer, QuotaReached, SourceError
-from hashbat.sources import FILE_SOURCES, HOST_SOURCES, build
+from hashbat.sources import FILE_SOURCES
 from hashbat.sources.antivirus import VirusTotal
 from hashbat.sources.base import Source
 from hashbat.sources.community import Otx
-from hashbat.sources.hosts import GreyNoise
 from hashbat.targets import Target
 from hashbat.verdict import conclude
 
@@ -49,7 +48,6 @@ def test_every_key_format_accepts_its_sample(some_keys):
         ("virustotal", VT_KEY + "\n"),
         ("otx", "x" * 64),
         ("urlscan", "0123456789abcdef0123456789abcdef"),
-        ("abuseipdb", "ab" * 32),
         ("abusech", "short"),
         ("abusech", "two words that are long enough"),
         ("malshare", "YOUR-API-KEY-GOES-HERE"),
@@ -100,7 +98,7 @@ def test_the_example_file_is_the_template_and_lists_every_source():
     text = (Path(__file__).parent.parent / "config.example.toml").read_text(encoding="utf-8")
     assert text == config.TEMPLATE, "run: python -c 'from hashbat.config import TEMPLATE; print(TEMPLATE, end=\"\")'"
     assert set(tomllib.loads(text)["keys"]) == set(keys.SERVICES)
-    for cls in (*FILE_SOURCES, *HOST_SOURCES):
+    for cls in FILE_SOURCES:
         assert (cls.key_name in keys.SERVICES) if cls.key_name else (cls.name in keys.KEYLESS), cls.name
     for service in keys.SERVICES.values():
         assert f"Sign up: {service.signup}" in text and f"Free: {service.free}. Limit: {service.limit}." in text
@@ -231,7 +229,7 @@ def test_init_does_not_ask_for_keys_the_environment_sets(typed, monkeypatch, cap
 
 def test_keys_list_set_and_remove(typed, capsys, monkeypatch):
     assert cli.main(["keys"]) == 0
-    assert "0 of 18 set. No config file yet" in capsys.readouterr().out and not home().exists()
+    assert "0 of 16 set. No config file yet" in capsys.readouterr().out and not home().exists()
     tried = typed(VT_KEY)
     assert cli.main(["keys", "set", "VirusTotal"]) == 0 and tried == [("virustotal", VT_KEY)]
     monkeypatch.setenv("HASHBAT_OTX_KEY", "nonsense")
@@ -286,9 +284,6 @@ def test_the_test_call(monkeypatch, error, outcome):
 def test_probes_that_lookups_cannot_replace(answer):
     with pytest.raises(KeyRejected):
         answer(Otx, {"users/me": net.Resting("access denied")}).probe()
-    with pytest.raises(SourceError) as caught:
-        answer(GreyNoise, {}).probe()
-    assert not isinstance(caught.value, KeyRejected)
 
 
 # --- running with few or bad keys
@@ -364,7 +359,7 @@ def test_a_badly_formatted_key_turns_off_only_its_source(book, monkeypatch):
     assert "VirusTotal is off for this run: key 'virustotal'" in problems and "got 63 characters" in problems
     assert "HASHBAT_TRIAGE_KEY has the wrong format" in problems and "keys set triage" in problems
     assert VT_KEY[:-1] not in problems and "YOUR_KEY" not in problems
-    ready = run.side(False)
+    ready = run.names
     assert not ready["virustotal"] and not ready["triage"] and ready["otx"] and ready["filescan"]
 
 
@@ -458,12 +453,6 @@ def test_requests_per_minute_is_configurable(tmp_path):
     for wrong in ("0", "-1", "true", "nan", '"fast"'):
         with pytest.raises(ConfigError):
             interval(f"[virustotal]\nvt_requests_per_minute = {wrong}\n")
-
-
-def test_files_and_hosts_share_one_allowance():
-    files, hosts = build(Config(), Client())
-    pacers = {s.name: s.pacer for s in files}
-    assert all(s.pacer is pacers[s.name] for s in hosts if s.name in pacers)
 
 
 def test_a_hold_keeps_everyone_back_and_grows(clock):

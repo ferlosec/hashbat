@@ -1,7 +1,7 @@
 """The interactive main menu, shown when hashbat runs in a terminal with nothing to do.
 
 Each option asks only for what it needs, then returns to its own prompt after every result.
-One indicator runs as soon as Enter is pressed. A multi-line paste waits for an empty line, then
+One hash runs as soon as Enter is pressed. A multi-line paste waits for an empty line, then
 runs as one batch. 'm' or 'menu' goes back to the main menu, 'q' quits from anywhere, and Ctrl-C at a
 prompt goes back one level. Ctrl-Z does the same instead of suspending hashbat. Input history
 (up arrow) lasts for the session, and paths complete with Tab.
@@ -34,6 +34,8 @@ from . import hunt as hunting
 from .models import Finding
 from .targets import Target, complaint, extract
 
+NO_HASHES = "No SHA-256, SHA-1 or MD5 hashes found in that."
+
 if TYPE_CHECKING:
     from .cli import Batch
 
@@ -43,12 +45,12 @@ except ImportError:  # pragma: no cover
     readline = None  # type: ignore[assignment]
 
 OPTIONS = {
-    "1": "Check hashes, IPs, domains or URLs",
+    "1": "Check file hashes",
     "2": "Check local files or a folder of samples",
-    "3": "Extract and check IOCs from a report or log file",
+    "3": "Extract and check hashes from a report or log file",
     "4": "Hunt samples (family, imphash, YARA rule, actor)",
-    "5": "Watch indicators and report changes",
-    "6": "History of an indicator",
+    "5": "Watch hashes and report changes",
+    "6": "History of a hash",
     "7": "Sources and API keys",
     "8": "Start the web interface",
 }
@@ -193,10 +195,9 @@ def suspend_is_interrupt() -> Iterator[None]:
 
 
 class Menu:
-    def __init__(self, batch: Batch, extra: Callable[[Finding], None] | None, serve: Callable[[], int]) -> None:
+    def __init__(self, batch: Batch, serve: Callable[[], int]) -> None:
         self.batch = batch
         self.out, self.err = batch.out, batch.err
-        self.extra = extra
         self.serve = serve
         self.handlers: dict[str, tuple[Callable[[], None], Callable[[], None]]] = {
             "1": (self._check_intro, self._check),
@@ -248,7 +249,7 @@ class Menu:
         return self.ask(label, complete)[0].strip()
 
     def ask_batch(self, label: str) -> list[str]:
-        """One indicator runs as soon as Enter is pressed. A multi-line paste waits for a blank line,
+        """One hash runs as soon as Enter is pressed. A multi-line paste waits for a blank line,
         so that it can arrive in several pieces, then runs as one batch."""
         lines = self.ask(label)
         if len(lines) == 1 or not any(line.strip() for line in lines):
@@ -290,7 +291,7 @@ class Menu:
         self.out.print(Text("\n  Using the menu", style="bold"))
         for keys_, text in (
             ("1-8", "pick an option. Each one asks only for what it needs"),
-            ("indicator", "a hash, IP, domain or URL typed at the main menu is checked right away"),
+            ("hash", "a SHA-256, SHA-1 or MD5 typed at the main menu is checked right away"),
             ("m, menu", "back to the main menu from any prompt"),
             ("q, quit", "leave hashbat from any prompt"),
             ("Ctrl-C", "go back one level, or stop a check that is running. Ctrl-Z does the same"),
@@ -369,26 +370,22 @@ class Menu:
 
     @staticmethod
     def indicators(lines: list[str]) -> list[Target]:
-        """Every hash, IP, domain and URL in some lines, once each and in order."""
+        """Every file hash in some lines, once each and in order."""
         typed = [line for line in lines if line.strip()]
-        found = extract(typed, hosts=True, sure=all(" " not in line.strip() for line in typed))
+        found = extract(typed, sure=all(" " not in line.strip() for line in typed))
         return list({t.value: t for t in found}.values())
 
     @staticmethod
     def why_not(lines: list[str]) -> str:
         typed = [line.strip() for line in lines if line.strip()]
         if len(typed) == 1:
-            # Something long and hex was meant as a hash, so explain it as one.
-            meant_hash = re.fullmatch(r"[0-9a-fA-F]{16,}|[0-9a-zA-Z]{30,70}", typed[0]) is not None
-            reason = complaint(typed[0], hosts=not meant_hash)
+            reason = complaint(typed[0])
             return f"{reason[0].upper()}{reason[1:]}"
-        return "No hashes, IP addresses, domains or URLs found in that."
+        return NO_HASHES
 
     def check(self, targets: list[Target]) -> None:
         batch = self.batch
-        found = batch.sweep(targets, self.extra)
-        if batch.args.follow and not batch.interrupted:
-            batch.follow(found)
+        batch.sweep(targets)
         self.settle()
 
     def settle(self) -> None:
@@ -412,7 +409,7 @@ class Menu:
     # --- the options ---------------------------------------------------------------------------------------
 
     def _check_intro(self) -> None:
-        self.out.print("Type or paste hashes, IPs, domains or URLs:")
+        self.out.print("Type or paste SHA-256, SHA-1 or MD5 hashes:")
 
     def _check(self) -> None:
         lines = self.ask_batch("check> ")
@@ -446,15 +443,14 @@ class Menu:
             return
         try:
             with open(path, encoding="utf-8", errors="replace") as handle:
-                targets = list({t.value: t for t in extract(handle, hosts=True)}.values())
+                targets = list({t.value: t for t in extract(handle)}.values())
         except OSError as exc:
             self.note(f"Cannot read {path}: {exc.strerror}.")
             return
         if not targets:
-            self.note("No hashes, IP addresses, domains or URLs found in that file.")
+            self.note("No SHA-256, SHA-1 or MD5 hashes found in that file.")
             return
-        hashes = sum(not t.is_host for t in targets)
-        self.say(f"Found {hashes} hash{'es' * (hashes != 1)} and {len(targets) - hashes} hosts.")
+        self.say(f"Found {len(targets)} hash{'es' * (len(targets) != 1)}.")
         self.check(targets)
 
     def _hunt_intro(self) -> None:
@@ -488,12 +484,12 @@ class Menu:
             self.check(targets)
 
     def _watch_intro(self) -> None:
-        self.out.print("Paste indicators to watch (one per line, blank line to start):")
+        self.out.print("Paste hashes to watch (one per line, blank line to start):")
 
     def _watch(self) -> None:
         targets = self.indicators(self.ask_list("watch> "))
         if not targets:
-            self.note("No hashes, IP addresses, domains or URLs found in that. Try again.")
+            self.note(f"{NO_HASHES} Try again.")
             return
         try:
             text = self.ask_one("Check every (30m, 6h, 1d; Enter for 6h): ") or "6h"
@@ -505,7 +501,7 @@ class Menu:
             return
         engine = self.batch.engine
         webhook = engine.config.webhook if engine.config.webhook.startswith("https://") else ""
-        self.say(f"Watching {len(targets)} indicator{'s' * (len(targets) != 1)} every {text}. Ctrl-C stops.")
+        self.say(f"Watching {len(targets)} hash{'es' * (len(targets) != 1)} every {text}. Ctrl-C stops.")
         refresh = engine.refresh
         try:
             watch.run(engine, targets, lambda found: report(self.out, found), every=every, once=False, webhook=webhook)
@@ -516,7 +512,7 @@ class Menu:
             engine.client.stop.clear()
 
     def _history_intro(self) -> None:
-        self.out.print("Hash, IP, domain or URL you have checked before:")
+        self.out.print("SHA-256, SHA-1 or MD5 you have checked before:")
 
     def _history(self) -> None:
         from .cli import _history

@@ -18,8 +18,7 @@ from rich.table import Table
 from rich.text import Text
 
 from .correlate import Cluster
-from .dates import age
-from .models import CONTEXT, ERROR, HIT, MISS, NEUTRAL, SKIPPED, Echo, Finding
+from .models import ERROR, HIT, MISS, SKIPPED, Echo, Finding
 from .palette import ACCENT, AMBER, BAND, DUSK, GREEN, GREY, PURPLE, RED, STANCE, TAG
 from .sources.base import BAD_KEY, KEY_REJECTED, NO_KEY, Source
 
@@ -36,17 +35,9 @@ FLAGS = {
     "hollow": "identifies nothing",
     "expired-cert": "expired cert",
     "vendor-trusted": "trusted vendor file",
-    "c2-server": "C2 SERVER",
-    "tor-exit": "Tor exit",
-    "new-domain": "NEW DOMAIN",
-    "scanner": "scanner",
-    "known-service": "known service",
-    "popular": "popular site",
-    "drop-listed": "DROP-LISTED",
 }
 KIND = {
-    "c2": "C2", "delivery": "delivery", "contacted": "contacted", "resolves": "address", "hosts": "host name",
-    "sample": "sample",
+    "c2": "C2", "delivery": "delivery", "contacted": "contacted", "sample": "sample",
     "served": "served on",
     "embedded": "in file",
 }  # fmt: skip
@@ -85,20 +76,6 @@ def size(value: Any) -> str:
     return ""
 
 
-def shown_name(finding: Finding) -> str:
-    return finding.query if finding.kind == "file" else clean(defang(finding.query), URL_LIMIT)
-
-
-def _cve(cve: dict[str, Any]) -> Text:
-    text = Text(cve["id"])
-    if cve["exploited"]:
-        text.append(" exploited" + (" by ransomware" if cve["ransomware"] else ""), style=RED)
-        text.append(" [CISA KEV]", style="dim")
-    elif (cve["epss"] or 0) >= 0.1:
-        text.append(f" {cve['epss']:.0%} likely to be exploited", style=AMBER).append(" [EPSS]", style="dim")
-    return text.append(f"  from {cve['origin']}", style="dim")
-
-
 def via(*sources: Iterable[str]) -> str:
     """The sources behind a row, such as '[otx, filescan]'."""
     names = list(dict.fromkeys(name for group in sources for name in group))
@@ -119,15 +96,8 @@ FLAG_TAGS = {
     "expired-cert": ("EXPIRED CERT", "odd"),
     "byovd": ("BYOVD", "bad"),
     "bad-bootloader": ("BAD BOOTLOADER", "bad"),
-    "c2-server": ("C2 SERVER", "bad"),
-    "drop-listed": ("DROP-LISTED", "bad"),
-    "tor-exit": ("TOR EXIT", "odd"),
-    "new-domain": ("NEW DOMAIN", "odd"),
     "known-software": ("KNOWN SOFTWARE", "good"),
     "vendor-trusted": ("TRUSTED VENDOR", "good"),
-    "known-service": ("KNOWN SERVICE", "good"),
-    "popular": ("POPULAR", "good"),
-    "scanner": ("SCANNER", ""),
 }
 PACKERS = {"upx": "UPX", "packed": "PACKED", "packer": "PACKED", "macro": "MACROS", "macros": "MACROS"}
 COLLECTIONS = {"malshare": "MalShare", "malwarebazaar": "MalwareBazaar", "mwdb": "MWDB"}
@@ -173,44 +143,6 @@ def backers(finding: Finding, kind: str, values: Iterable[str]) -> str:
     return by(source for value in values for source in held.get(value, []))
 
 
-def _some(values: list[str], limit: int, width: int = 90) -> str:
-    more = f" +{len(values) - limit} more" if len(values) > limit else ""
-    return ", ".join(clean(v, width) for v in values[:limit]) + more
-
-
-def _bar(console: Console, finding: Finding, number: int, total: int) -> None:
-    score = "" if finding.rating == "unknown" else f"  {finding.score}"
-    text = f" {number} / {total} > {finding.rating.capitalize()}{score}"
-    if console.is_terminal:
-        text = text.ljust(console.width)
-    console.print(Text(text, style=BAND[finding.rating], no_wrap=True, overflow="crop"))
-
-
-def _family(finding: Finding) -> str:
-    named = [f"{clean(f.name, 60)} {by(f.sources)}" for f in finding.families]
-    return ", conflicting: ".join(filter(None, [*named[:1], ", ".join(named[1:])]))
-
-
-def _labels(finding: Finding) -> str:
-    shown = finding.labels[:3]
-    return f"{', '.join(clean(v, 80) for v in shown)} {backers(finding, 'labels', shown)}" if shown else ""
-
-
-def _detection(finding: Finding, limit: int | None) -> str:
-    """What each source holds about the indicator itself. Pulses are no such evidence."""
-    points = {r.source: abs(r.points) for r in finding.reasons}
-    heard = [e for e in finding.echoes if e.state == HIT and not e.pulses]
-    telling = [e for e in heard if e.stance != NEUTRAL] or [e for e in heard if e.source not in CONTEXT]
-    telling.sort(key=lambda e: -points.get(e.source, 0))
-    items = []
-    for echo in telling[:limit]:
-        text = f"{echo.detections[0]}/{echo.detections[1]} AV" if echo.detections else echo.evidence or echo.headline
-        items.append(f"{clean(text, 70)} ({echo.source})")
-    if len(telling) > len(items):
-        items.append(f"+{len(telling) - len(items)} more")
-    return "  ".join(items)
-
-
 def _tags(finding: Finding, limit: int | None) -> Text | None:
     """Chips, telling ones first. A CVE counts only if a source ties it to the file, not if a pulse mentions it."""
     chips: dict[str, str] = {}
@@ -245,6 +177,25 @@ def _tags(finding: Finding, limit: int | None) -> Text | None:
     return text
 
 
+def _cve(cve: dict[str, Any]) -> Text:
+    text = Text(cve["id"])
+    if cve["exploited"]:
+        text.append(" exploited" + (" by ransomware" if cve["ransomware"] else ""), style=RED)
+        text.append(" [CISA KEV]", style="dim")
+    elif (cve["epss"] or 0) >= 0.1:
+        text.append(f" {cve['epss']:.0%} likely to be exploited", style=AMBER).append(" [EPSS]", style="dim")
+    return text.append(f"  from {cve['origin']}", style="dim")
+
+
+def _some(values: list[str], limit: int, width: int = 90) -> str:
+    more = f" +{len(values) - limit} more" if len(values) > limit else ""
+    return ", ".join(clean(v, width) for v in values[:limit]) + more
+
+
+def _sourced(finding: Finding, kind: str, values: list[str], shown: list[str] | None = None) -> str:
+    return f"{_some(shown or values, 25)} {backers(finding, kind, values)}" if values else ""
+
+
 def _result(finding: Finding) -> Text:
     text = Text(f"{finding.score} {finding.rating.upper()}", style="bold")
     for reason in finding.reasons:
@@ -252,85 +203,6 @@ def _result(finding: Finding) -> Text:
             text.append("  " if "[" not in text.plain else " ")
             text.append(f"[{reason.source} {reason.points:+d}]", style=STANCE[reason.stance])
     return text
-
-
-def _identity(console: Console, finding: Finding) -> None:
-    others = []
-    if finding.kind == "file":
-        others = [(k.upper(), finding.hashes.get(k)) for k in ("sha256", "sha1", "md5")]
-        others = [(k, v) for k, v in others if v != finding.query]
-    key = "HASH" if finding.kind == "file" else finding.kind.upper()
-    fields(console, (key, Text(shown_name(finding))), *others, ("COMMENT", clean(finding.comment, 120)))
-
-
-def _about(console: Console, finding: Finding, names: int) -> None:
-    """The file's type, size and names, or a host's network and registration."""
-    facts = finding.facts
-    if finding.kind == "file":
-        fields(
-            console,
-            ("TYPE", clean(facts.get("file_type", ""), 80)),
-            ("SIZE", f"{facts['size']} bytes" if facts.get("size") else ""),
-            ("FILENAMES", _some(finding.names, names)),
-        )
-        return
-    network = [f"AS{facts['asn']}" if facts.get("asn") else "", *(facts.get(k) for k in ("as_name", "country"))]
-    fields(
-        console,
-        ("NETWORK", clean(" ".join(str(part) for part in network if part), 120)),
-        ("REGISTERED", facts.get("created")),
-        ("REGISTRAR", clean(facts.get("registrar", ""), 60)),
-        ("PORTS", clean(facts.get("ports", ""), 80)),
-        ("REVERSE", clean(facts.get("reverse_dns", ""), 80)),
-        ("PAGE", clean(facts.get("page_title", ""), 80)),
-    )
-
-
-def _times(console: Console, finding: Finding) -> None:
-    ago = age(finding.first_seen)
-    asked = [e for e in finding.echoes if e.state in (HIT, MISS) and e.source not in CONTEXT]
-    hits = sum(e.state == HIT for e in asked)
-    fields(
-        console,
-        ("FIRST_SEEN", f"{finding.first_seen} ({ago})" if ago else finding.first_seen),
-        ("LAST_SEEN", finding.last_seen),
-        ("KNOWN_BY", f"{hits}/{len(asked)}" if asked else ""),
-    )
-
-
-def _alerts(console: Console, finding: Finding) -> None:
-    noun = {"file": "hash", "ip": "address", "domain": "domain", "url": "URL"}[finding.kind]
-    if "hollow" in finding.flags:
-        alert(console, finding.summary)
-    if finding.change:
-        alert(console, f"Changed: {clean(finding.change)}", style="bold")
-    if "abusable" in finding.flags:
-        what = (
-            "driver that attackers load to reach the kernel" if "byovd" in finding.flags else "but revoked bootloader"
-        )
-        alert(console, f"Legitimate {what}. Find out why it is on the machine")
-    if "contested" in finding.flags:
-        alert(console, "Trusted lists also vouch for this, so check for a false positive")
-    if "live-delivery" in finding.flags:
-        alert(console, "A download link for this is still online")
-    if c2 := [item["value"] for item in finding.network if item["kind"] == "c2"]:
-        shown = ", ".join(clean(defang(v), URL_LIMIT) for v in c2[:3])
-        more = f" +{len(c2) - 3} more" if len(c2) > 3 else ""
-        alert(console, f"C2: {shown}{more} {backers(finding, 'network', c2[:3])}")
-    for label, key in (("Ping", "ping"), ("Saved as", "saved_as")):
-        if finding.facts.get(key):
-            alert(console, f"{label}: {finding.facts[key]}")
-    for echo in finding.echoes:
-        if echo.state != HIT:
-            continue
-        # Asked by MD5, a source links to the MD5. The page for the SHA-256 is the one to keep.
-        link = echo.link.replace(finding.query, finding.hashes.get("sha256", finding.query))
-        if echo.pulses:
-            count = len(echo.pulses)
-            said = f"{count}{'+' * (count >= 50)} {echo.source.upper()} pulse{'s' * (count != 1)}"
-            alert(console, f"{said} mention{'s' * (count == 1)} this {noun}", link)
-        elif echo.source in COLLECTIONS and finding.kind == "file" and echo.link:
-            alert(console, f"Sample on {COLLECTIONS[echo.source]}", echo.link)
 
 
 def _failures(console: Console, finding: Finding) -> None:
@@ -341,63 +213,6 @@ def _failures(console: Console, finding: Finding) -> None:
     if failed:
         text = "; ".join(f"{', '.join(names)}: {advice}" for advice, names in failed.items())
         console.print(Text(f"[x] {text}", style="dim"), soft_wrap=True)
-
-
-def card(console: Console, finding: Finding, number: int, total: int, *, verbose: bool = False) -> None:
-    """One indicator, in a few lines. Only lines that have something to say are printed."""
-    if finding.kind == "file":
-        analyst.card(console, finding, number, total, verbose=verbose)
-        return
-    _bar(console, finding, number, total)
-    _identity(console, finding)
-    fields(console, ("FAMILY", _family(finding)), ("AV", _labels(finding)))
-    _about(console, finding, 15 if verbose else 5)
-    _times(console, finding)
-    fields(console, ("DETECTION", _detection(finding, None if verbose else 4)))
-    fields(console, ("RESULT", _result(finding)), ("TAGS", _tags(finding, None if verbose else 8)))
-    _alerts(console, finding)
-    _failures(console, finding)
-    if verbose:
-        _file_detail(console, finding)
-        _campaign_context(console, finding)
-    console.print()
-
-
-def line(console: Console, finding: Finding) -> None:
-    """The whole verdict on one line, for triage in bulk."""
-    analyst.line(console, finding)
-
-
-def _file_detail(console: Console, finding: Finding) -> None:
-    facts = finding.facts
-    product = [clean(facts[k], 120) for k in ("product", "description", "company", "copyright") if facts.get(k)]
-    console.print(Text("\nDETAIL", style="bold"))
-    fields(console, ("SUMMARY", finding.summary))
-    for family in finding.families[:1]:
-        fields(console, ("ALIASES", f"{_some(family.aliases, 8, 40)} (malpedia)" if family.aliases else ""))
-        fields(console, ("ABOUT", clean(family.description, 400)))
-    fields(
-        console, ("PRODUCT", ", ".join(product)), ("SIGNER", facts.get("signer")), ("COMPILED", facts.get("compiled"))
-    )
-    fields(console, *((k.upper(), facts.get(k)) for k in ("imphash", "ssdeep", "tlsh", "vhash")))
-    fields(console, *((k.upper(), facts.get(k)) for k in ("prefix", "software", "expires", "abuse_contact")))
-    fields(console, ("ENGINES", ", ".join(f"{clean(v, 30)}: {clean(n, 60)}" for v, n in finding.engines.items())))
-    fields(console, ("YARA", _sourced(finding, "yara", finding.yara)))
-    for address in finding.urls:
-        fields(console, ("URL", f"{defang(address)} {backers(finding, 'urls', [address])}"))
-    for item in finding.network:
-        value = item["value"] if item["kind"] == "sample" else defang(item["value"])
-        said = backers(finding, "network", [item["value"]])
-        fields(console, ("RELATED", f"{KIND[item['kind']]} {value} {said}"))
-    for echo in finding.echoes:
-        if echo.state == HIT and echo.link:
-            fields(console, ("LINK", Text(f"{echo.source} ").append_text(url(echo.link))))
-    for lead in finding.leads:
-        fields(console, ("NEXT", lead))
-
-
-def _sourced(finding: Finding, kind: str, values: list[str], shown: list[str] | None = None) -> str:
-    return f"{_some(shown or values, 25)} {backers(finding, kind, values)}" if values else ""
 
 
 def _campaign_context(console: Console, finding: Finding) -> None:
@@ -426,6 +241,16 @@ def _campaign_context(console: Console, finding: Finding) -> None:
         )
     if finding.echoes:
         fields(console, ("ECHOES", _echoes(finding.echoes)))
+
+
+def card(console: Console, finding: Finding, number: int, total: int, *, verbose: bool = False) -> None:
+    """One file, in a few lines. Only lines that have something to say are printed."""
+    analyst.card(console, finding, number, total, verbose=verbose)
+
+
+def line(console: Console, finding: Finding) -> None:
+    """The whole verdict on one line, for triage in bulk."""
+    analyst.line(console, finding)
 
 
 def _echoes(echoes: list[Echo]) -> Text:

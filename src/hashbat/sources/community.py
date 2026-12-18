@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from typing import Any
+from urllib.parse import quote
 
 from ..config import Config
 from ..dates import day, seen
@@ -156,7 +157,7 @@ class Misp(Source):
     name = "misp"
     title = "MISP"
     about = "Events on your own or a community MISP instance"
-    accepts = ("sha256", "sha1", "md5", "ip", "domain", "url")
+    accepts = ("sha256", "sha1", "md5")
     weight = 0.85
 
     def __init__(self, config: Config, client: Client, instance: dict[str, Any]) -> None:
@@ -229,4 +230,43 @@ class Valhalla(Source):
             tags=uniq(t for r in rows if isinstance(r.get("tags"), list) for t in r["tags"]),
             hashes={"sha256": value},
             cves=cves(rules),
+        )
+
+
+class UrlScan(Source):
+    name = "urlscan"
+    title = "urlscan.io"
+    about = "Recent public page scans that served this file"
+    key_name = "urlscan"
+    key_required = False
+    accepts = ("sha256",)
+    pace = 1
+    weight = 0.5
+
+    def lookup(self, kind: str, value: str) -> Echo:
+        query = f'hash:"{value}"'
+        reply = self.get(
+            "https://urlscan.io/api/v1/search/",
+            params={"q": query, "size": 20},
+            headers={"API-Key": self.key} if self.key else {},
+        )
+        rows = reply.get("results") or []
+        if not rows:
+            raise NotFound
+        total = reply.get("total") or len(rows)
+        pages = [(r.get(part) or {}).get("url") for r in rows for part in ("task", "page")]
+        return self.echo(
+            headline=f"{total} recent scan{'s' * (total != 1)}",
+            network=[{"kind": "served", "value": u} for u in uniq(pages)[:10]],
+            link=f"https://urlscan.io/search/#{quote(query)}",
+            reports=[
+                {
+                    "title": "Scan of " + str((r.get("task") or {}).get("url", ""))[:100].replace("http", "hxxp", 1),
+                    "link": f"https://urlscan.io/result/{r['_id']}/",
+                    "date": day((r.get("task") or {}).get("time")),
+                }
+                for r in rows[:2]
+                if r.get("_id")
+            ],
+            last_seen=day((rows[0].get("task") or {}).get("time")),
         )

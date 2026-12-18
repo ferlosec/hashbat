@@ -16,6 +16,8 @@ from hashbat.targets import Target
 
 A = "a1" * 32
 B = "b2" * 32
+C = "c3" * 20  # a SHA-1
+D = "d4" * 16  # an MD5
 SUSPEND = object()  # typed as Ctrl-Z: the terminal sends SIGTSTP
 
 
@@ -85,32 +87,32 @@ def test_no_arguments_shows_the_menu_and_q_quits(typed, scored, capsys):
 
 
 def test_option_one_runs_each_line_on_enter_and_stays_there(typed, scored, capsys):
-    prompts = typed("1", A, "evil.com", "", "8.8.8.8", "m", "q")
-    assert cli.main([]) == 0 and scored == [A, "evil.com", "8.8.8.8"]  # one by one, in order
+    prompts = typed("1", A, C, "", D, "m", "q")
+    assert cli.main([]) == 0 and scored == [A, C, D]  # one by one, in order
     assert prompts == ["hashbat> ", "check> ", "check> ", "check> ", "check> ", "check> ", "hashbat> "]
     out = capsys.readouterr().out
-    assert "Type or paste hashes, IPs, domains or URLs:" in out and "blank line" not in out
-    assert out.count("[1] Check hashes") == 2  # the menu again after 'm'
+    assert "Type or paste SHA-256, SHA-1 or MD5 hashes:" in out and "blank line" not in out
+    assert out.count("[1] Check file hashes") == 2  # the menu again after 'm'
 
 
 def test_a_paste_in_the_input_buffer_waits_for_an_empty_line(typed, scored, capsys):
     # A terminal without bracketed paste: the first line returns, the rest is still waiting to be read.
-    prompts = typed("1", A, f"and {B}", "", "q", pasted=["evil.com"], with_line=1)
-    assert cli.main([]) == 0 and sorted(scored) == sorted([A, B, "evil.com"])
+    prompts = typed("1", A, f"and {B}", "", "q", pasted=[C], with_line=1)
+    assert cli.main([]) == 0 and sorted(scored) == sorted([A, B, C])
     assert prompts == ["hashbat> ", "check> ", "> ", "> ", "check> "]
     assert "Pasted 2 lines. Paste more, or press Enter on an empty line to run them." in capsys.readouterr().err
 
 
 def test_a_bracketed_paste_runs_on_the_enter_after_its_last_line_break(typed, scored):
     # Readline holds a bracketed paste until Enter. After a final line break that Enter is on an empty line.
-    prompts = typed("1", f"dropper {A}\nthen evil.com\n", "q")
-    assert cli.main([]) == 0 and sorted(scored) == sorted([A, "evil.com"])
+    prompts = typed("1", f"dropper {A}\nthen {C}\n", "q")
+    assert cli.main([]) == 0 and sorted(scored) == sorted([A, C])
     assert prompts == ["hashbat> ", "check> ", "check> "]
 
 
 def test_a_bracketed_paste_without_a_final_line_break_waits_for_an_empty_line(typed, scored):
-    prompts = typed("1", f"dropper {A}\nthen evil.com", f"and {B}", "", "q")
-    assert cli.main([]) == 0 and sorted(scored) == sorted([A, B, "evil.com"])
+    prompts = typed("1", f"dropper {A}\nthen {C}", f"and {B}", "", "q")
+    assert cli.main([]) == 0 and sorted(scored) == sorted([A, B, C])
     assert prompts == ["hashbat> ", "check> ", "> ", "> ", "check> "]
 
 
@@ -120,8 +122,8 @@ def test_one_pasted_line_with_its_line_break_runs_at_once(typed, scored):
 
 
 def test_a_paste_that_ends_with_an_empty_line_runs_at_once(typed, scored):
-    typed("1", f"Incident 7, dropper {A}", "q", pasted=["", f"then {B}", "and evil.com", ""], with_line=1)
-    assert cli.main([]) == 0 and sorted(scored) == sorted([A, B, "evil.com"])
+    typed("1", f"Incident 7, dropper {A}", "q", pasted=["", f"then {B}", f"and {C}", ""], with_line=1)
+    assert cli.main([]) == 0 and sorted(scored) == sorted([A, B, C])
     prompts = typed("1", f"{A}\r\n\r\n{B}\n\n", "q")  # blank lines inside a bracketed paste, Windows line ends
     assert cli.main([]) == 0 and prompts == ["hashbat> ", "check> ", "check> "]
 
@@ -136,7 +138,7 @@ def test_an_indicator_at_the_main_menu_runs_option_one(typed, scored, capsys):
     prompts = typed(A, B, "q")
     assert cli.main([]) == 0 and scored == [A, B]
     assert prompts == ["hashbat> ", "check> ", "check> "]
-    assert "Check hashes, IPs, domains or URLs" in capsys.readouterr().out
+    assert "Check file hashes" in capsys.readouterr().out
 
 
 def test_nonsense_at_the_menu_is_explained(typed, scored, capsys):
@@ -162,7 +164,7 @@ def test_ctrl_z_goes_back_one_level_like_ctrl_c(typed, scored):
 
 
 def test_ctrl_z_during_a_paste_drops_it(typed, scored):
-    prompts = typed("1", A, SUSPEND, "q", pasted=["evil.com"], with_line=1)
+    prompts = typed("1", A, SUSPEND, "q", pasted=[C], with_line=1)
     assert cli.main([]) == 0 and scored == [] and prompts == ["hashbat> ", "check> ", "> ", "hashbat> "]
 
 
@@ -203,12 +205,12 @@ def test_option_two_hashes_local_files(typed, scored, tmp_path):
     assert cli.main([]) == 0 and len(scored) == 1 and len(scored[0]) == 64
 
 
-def test_option_three_extracts_every_kind_of_ioc(typed, scored, tmp_path, capsys):
-    (tmp_path / "report.txt").write_text(f"The dropper {A} called hxxp://evil[.]com/gate.php\nalso {A}\n")
+def test_option_three_extracts_the_hashes_in_a_report(typed, scored, tmp_path, capsys):
+    (tmp_path / "report.txt").write_text(f"The dropper {A} called hxxp://evil[.]com/gate.php\nalso {A} and {D}\n")
     typed("3", str(tmp_path), str(tmp_path / "report.txt"), "q")
-    assert cli.main([]) == 0 and sorted(scored) == [A, "http://evil.com/gate.php"]
+    assert cli.main([]) == 0 and sorted(scored) == [A, D]  # the URL is not a file, so it is left out
     captured = capsys.readouterr()
-    assert "That is a folder. Use option 2" in captured.err and "Found 1 hash and 1 hosts." in captured.out
+    assert "That is a folder. Use option 2" in captured.err and "Found 2 hashes." in captured.out
 
 
 def test_option_four_hunts_and_asks_before_checking(typed, scored, monkeypatch, capsys):
@@ -231,14 +233,14 @@ def test_option_five_watches_until_ctrl_c(typed, scored, monkeypatch, capsys):
     monkeypatch.setattr(menu.watch, "run", run)
     prompts = typed("5", A, "", "soon", A, "", "", "q")
     assert cli.main([]) == 0 and calls == [([A], 21600, False)]
-    assert "watch> " in prompts and "Watching 1 indicator every 6h. Ctrl-C stops." in capsys.readouterr().out
+    assert "watch> " in prompts and "Watching 1 hash every 6h. Ctrl-C stops." in capsys.readouterr().out
 
 
 def test_option_six_shows_history(typed, scored, monkeypatch, capsys):
     asked = []
     monkeypatch.setattr(cli, "_history", lambda args, out, err: asked.append(args.indicator) or 0)
-    typed("6", "evil.com", "m", "q")
-    assert cli.main([]) == 0 and asked == ["evil.com"]
+    typed("6", D, "m", "q")
+    assert cli.main([]) == 0 and asked == [D]
 
 
 def test_option_seven_lists_sources_and_adds_and_removes_keys(typed, scored, monkeypatch, capsys):
@@ -287,7 +289,7 @@ def test_calm_colours(typed, scored, monkeypatch):
     text = console.file.getvalue()
     assert not re.search(r"\x1b\[[0-9;]*4[0-9];", text) and "48;" not in text  # no backgrounds
     # The number in the terminal's default colour (39), the label bold (1) in it too: nothing purple or red.
-    assert "\x1b[39m  [1] \x1b[0m\x1b[1;39mCheck hashes" in text and "38;2;" not in text
+    assert "\x1b[39m  [1] \x1b[0m\x1b[1;39mCheck file hashes" in text and "38;2;" not in text
 
 
 def test_paths_complete_with_tab(tmp_path):

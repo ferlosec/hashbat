@@ -22,14 +22,14 @@ def clusters(findings: list[Finding]) -> list[Cluster]:
         traits: set[tuple[str, str]] = set()
         if finding.families:
             traits.add(("family", finding.families[0].name))
-        for key in ("imphash", "vhash", "tlsh", "registrar" if finding.rating == "malicious" else "", "prefix"):
+        for key in ("imphash", "vhash", "tlsh"):
             if finding.facts.get(key):
                 traits.add((key, str(finding.facts[key])))
         # Two clean files from one vendor are no news. Signers matter once something looks wrong.
         if finding.facts.get("signer") and finding.rating in ("malicious", "suspicious"):
             traits.add(("signer", str(finding.facts["signer"])))
-        traits |= {(n["kind"], n["value"]) for n in finding.network if n["kind"] in ("c2", "delivery", "resolves")}
-        traits |= {("exploits", c["id"]) for c in finding.cves if finding.kind == "file"}
+        traits |= {(n["kind"], n["value"]) for n in finding.network if n["kind"] in ("c2", "delivery")}
+        traits |= {("exploits", c["id"]) for c in finding.cves}
         traits |= {("actor", a) for a in finding.actors}
         traits |= {("same file", digest) for kind, digest in finding.hashes.items() if kind == "sha256"}
         for trait in traits:

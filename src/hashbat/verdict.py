@@ -30,7 +30,7 @@ from .exploits import CveBook
 from .families import FamilyBook, consensus, squash
 from .models import BENIGN, CONTEXT, ERROR, HIT, LINKS, MALICIOUS, MISS, SUSPICIOUS, Echo, Finding, Reason
 from .sources.base import Source, uniq
-from .targets import HOST_KINDS, KINDS, Target, classify, host_of
+from .targets import KINDS, Target
 
 MALICIOUS_AT = 65
 SUSPICIOUS_AT = 30
@@ -125,7 +125,7 @@ def _reports(echoes: list[Echo]) -> list[dict[str, str]]:
 
 
 def _summary(finding: Finding, echoes: list[Echo]) -> str:
-    noun = {"file": "file", "ip": "address", "domain": "domain", "url": "URL"}[finding.kind]
+    noun = "file"
     asked = [e for e in echoes if e.source not in CONTEXT]
     hits = [e for e in asked if e.state == HIT]
     answered = [e for e in asked if e.state in (HIT, MISS)]
@@ -134,8 +134,7 @@ def _summary(finding: Finding, echoes: list[Echo]) -> str:
     if not answered:
         return f"No source that rates things gave an answer, so nothing can be said about this {noun}." + gap
     if not hits:
-        seen = "has seen" if noun == "file" else "has anything on"
-        nobody = f"None of the {len(answered)} sources that answered {seen} this {noun}."
+        nobody = f"None of the {len(answered)} sources that answered has seen this {noun}."
         return f"{nobody} That is not a clean bill of health.{gap}"
     against = sum(e.stance in (MALICIOUS, SUSPICIOUS) for e in hits)
     verb = "knows" if len(hits) == 1 else "know"
@@ -143,8 +142,9 @@ def _summary(finding: Finding, echoes: list[Echo]) -> str:
     parts = [f"{len(hits)} of {len(answered)} sources {verb} this {noun} and {held} against it."]
     if finding.families:
         lead = finding.families[0]
-        label = "Best family match is" if noun == "file" else "It is tied to"
-        parts.append(f"{label} {lead.name}, named by {len(lead.sources)} source{'s' * (len(lead.sources) != 1)}.")
+        parts.append(
+            f"Best family match is {lead.name}, named by {len(lead.sources)} source{'s' * (len(lead.sources) != 1)}."
+        )
     if "abusable" in finding.flags:
         what = (
             "driver that attackers load to reach the kernel"
@@ -152,10 +152,6 @@ def _summary(finding: Finding, echoes: list[Echo]) -> str:
             else "bootloader that was revoked because it can bypass Secure Boot"
         )
         parts.append(f"It is a legitimate {what}, so what matters is why it is on the machine.")
-    if "tor-exit" in finding.flags:
-        parts.append("It is a Tor exit, so the traffic came from someone hiding behind it.")
-    if "new-domain" in finding.flags:
-        parts.append(f"The domain was registered on {finding.facts.get('created')}.")
     if "contested" in finding.flags:
         parts.append("Trusted lists also vouch for it, so check for a false positive.")
     return " ".join(parts) + gap
@@ -163,19 +159,12 @@ def _summary(finding: Finding, echoes: list[Echo]) -> str:
 
 def commands(finding: Finding) -> dict[str, list[str]]:
     """hashbat commands worth running next, each with the sources that gave the value it pivots on."""
-    if finding.kind != "file" or finding.rating in ("clean", "unknown"):
+    if finding.rating in ("clean", "unknown"):
         return {}
     out: dict[str, list[str]] = {}
     stated = finding.origins.get("facts", {})
     if imphash := finding.facts.get("imphash"):
         out[f"hashbat hunt --imphash {quote(str(imphash))}"] = stated.get("imphash", [])
-    for item in finding.network:
-        if item["kind"] in ("c2", "contacted", "delivery") and len(out) < 3:
-            value = item["value"]
-            if not classify(value) and ":" in value and "://" not in value:  # address:port
-                value = value.rsplit(":", 1)[0].strip("[]")
-            if classify(value) in HOST_KINDS:
-                out[f"hashbat hosts {quote(value)}"] = finding.origins.get("network", {}).get(item["value"], [])
     for family in finding.families[:1]:
         if not family.weak and re.fullmatch(r"[\w .-]{2,40}", family.name):
             out[f"hashbat hunt --family {quote(family.name)}"] = family.sources
@@ -187,30 +176,16 @@ def _leads(finding: Finding, echoes: list[Echo]) -> list[str]:
     out = list(commands(finding))
     kinds = {n["kind"] for n in finding.network}
     bad = finding.rating in ("malicious", "suspicious")
-    if finding.kind == "file":
-        if finding.rating == "unknown":
-            out.append(
-                "Unseen files can be new, targeted or simply in-house. Check where else it runs and how it arrived."
-            )
-        if "c2" in kinds:
-            out.append("Search proxy and DNS logs for the C2 addresses listed here.")
-        if "byovd" in finding.flags:
-            out.append("Look for service creation that loads this driver, and check it is on your driver blocklist.")
-        if "bad-bootloader" in finding.flags:
-            out.append("Check that the Secure Boot revocation list (DBX) is current on affected hosts.")
-        if finding.rating == "malicious" and "signed" in finding.flags:
-            out.append("The file is signed. Hunt for other files from the same signer.")
-    else:
-        if "popular" in finding.flags:
-            out.append("Popular sites host attacker content too. If you have the full URL, check that instead.")
-        if bad:
-            out.append(
-                "Search proxy, DNS and firewall logs for this indicator, and block it if it is not shared hosting."
-            )
-        if "sample" in kinds:
-            out.append("Check the related samples for hits on your endpoints.")
-        if finding.rating == "malicious" and finding.facts.get("abuse_contact"):
-            out.append(f"Report it to {finding.facts['abuse_contact']}.")
+    if finding.rating == "unknown":
+        out.append("Unseen files can be new, targeted or simply in-house. Check where else it runs and how it arrived.")
+    if "c2" in kinds:
+        out.append("Search proxy and DNS logs for the C2 addresses listed here.")
+    if "byovd" in finding.flags:
+        out.append("Look for service creation that loads this driver, and check it is on your driver blocklist.")
+    if "bad-bootloader" in finding.flags:
+        out.append("Check that the Secure Boot revocation list (DBX) is current on affected hosts.")
+    if finding.rating == "malicious" and "signed" in finding.flags:
+        out.append("The file is signed. Hunt for other files from the same signer.")
     if "live-delivery" in finding.flags:
         out.append("At least one delivery URL is still online. Block it.")
     if any(e.state == ERROR for e in echoes) and not bad:
@@ -220,7 +195,7 @@ def _leads(finding: Finding, echoes: list[Echo]) -> list[str]:
 
 def _context(finding: Finding) -> list[str]:
     """Background that may matter to the case. Whether it does is the analyst's call."""
-    if finding.kind != "file" or finding.rating not in ("malicious", "suspicious"):
+    if finding.rating not in ("malicious", "suspicious"):
         return []
     out = []
     for cve in finding.cves[:3]:
@@ -290,24 +265,7 @@ def file_links(best: str, echoes: Iterable[Echo] = ()) -> dict[str, str]:
 
 def _pivots(finding: Finding) -> dict[str, str]:
     """Pages to open by hand, for services we do not query automatically."""
-    value = finding.query
-    if finding.kind == "file":
-        return file_links(finding.hashes.get("sha256", value), finding.echoes)
-    host = host_of(value)
-    if finding.kind == "ip":
-        return {
-            "VirusTotal": f"https://www.virustotal.com/gui/ip-address/{host}",
-            "Shodan": f"https://www.shodan.io/host/{host}",
-            "Censys": f"https://search.censys.io/hosts/{host}",
-            "AbuseIPDB": f"https://www.abuseipdb.com/check/{host}",
-            "GreyNoise": f"https://viz.greynoise.io/ip/{host}",
-        }
-    return {
-        "VirusTotal": f"https://www.virustotal.com/gui/domain/{host}",
-        "urlscan.io": f"https://urlscan.io/domain/{host}",
-        "Certificates": f"https://crt.sh/?q={host}",
-        "Wayback Machine": f"https://web.archive.org/web/*/{host}",
-    }
+    return file_links(finding.hashes.get("sha256", finding.query), finding.echoes)
 
 
 def conclude(
@@ -320,7 +278,7 @@ def conclude(
 ) -> Finding:
     """Fuse every echo about one indicator into a Finding."""
     finding = Finding(query=target.value, comment=target.comment, hashes=hashes, echoes=echoes)
-    finding.kind = target.kind if target.is_host else "file"
+    finding.kind = "file"
     by_trust = sorted(
         (e for e in echoes if e.state == HIT), key=lambda e: -(sources[e.source].weight if e.source in sources else 0.5)
     )
