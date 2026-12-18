@@ -1,0 +1,64 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "hashbat"
+description = "Online checker for file hashes: many threat-intelligence sources, one explained verdict."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Benjamin Ferlauto" }]
+keywords = ["threat-intelligence", "malware", "hash", "ioc", "dfir", "virustotal", "otx", "osint", "blue-team"]
+classifiers = [
+  "Development Status :: 5 - Production/Stable",
+  "Environment :: Console",
+  "Environment :: Web Environment",
+  "Intended Audience :: Information Technology",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Topic :: Security",
+]
+dependencies = ["pefile>=2023.2.7", "requests>=2.31", "rich>=13.7"]
+dynamic = ["version"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[project.scripts]
+hashbat = "hashbat.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/ferlosec/hashbat"
+Issues = "https://github.com/ferlosec/hashbat/issues"
+Changelog = "https://github.com/ferlosec/hashbat/blob/main/CHANGELOG.md"
+
+[tool.hatch.version]
+path = "src/hashbat/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/hashbat"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "examples", "README.md", "LICENSE", "CHANGELOG.md"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 120
+src = ["src"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "S"]
+ignore = ["S101", "S608", "SIM905"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["E501", "S"]
+"src/hashbat/export/*" = ["E501"]  # templates in other languages

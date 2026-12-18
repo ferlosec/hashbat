@@ -1,0 +1,33 @@
+# Secrets and local settings
+hashbat.toml
+config.toml
+*.env
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# Reports written next to the code
+/reports/
+/*.csv
+/*.json
+/*.jsonl
+
+# Editors and systems
+.idea/
+.vscode/
+.DS_Store
+
+# Downloaded malware
+/samples/
+*.malware
+
+# Local agent worktrees and settings
+.claude/

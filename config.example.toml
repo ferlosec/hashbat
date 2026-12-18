@@ -1,0 +1,149 @@
+# hashbat configuration
+#
+# Every key is optional, and hashbat runs without any. Let 'hashbat init' fill this in, or
+# copy this file to ~/.config/hashbat/config.toml and edit it. Keep the real one out of git.
+# A key can also come from the environment, which wins: HASHBAT_VIRUSTOTAL_KEY, HASHBAT_OTX_KEY, ...
+
+[general]
+timeout = 20          # seconds per request
+proxy = ""            # e.g. "http://127.0.0.1:8080"; blank uses HTTPS_PROXY if set
+ca_bundle = ""        # PEM file, if your network intercepts TLS
+disabled = []         # source names to never query, e.g. ["polyswarm"]
+
+[keys]
+# VirusTotal: 70+ antivirus engines, signatures and YARA
+#   Sign up: https://www.virustotal.com/gui/join-us
+#   Free: yes. Limit: 4 requests a minute and 500 a day.
+virustotal = ""
+
+# abuse.ch: MalwareBazaar, ThreatFox, URLhaus and YARAify with one key
+#   Sign up: https://auth.abuse.ch
+#   Free: yes. Limit: fair use, no figure published.
+abusech = ""
+
+# AlienVault OTX: community reports; works without a key, but is throttled
+#   Sign up: https://otx.alienvault.com
+#   Free: yes, optional. Limit: no figure published.
+otx = ""
+
+# Maltiverse: aggregated blocklists; works without a key, with a lower limit
+#   Sign up: https://maltiverse.com/register
+#   Free: yes, optional. Limit: about 25 requests a day on the free plan.
+maltiverse = ""
+
+# MalShare: public malware repository with sample origins
+#   Sign up: https://malshare.com/register.php
+#   Free: yes. Limit: 2,000 requests a day.
+malshare = ""
+
+# Hybrid Analysis: Falcon Sandbox verdicts and threat scores
+#   Sign up: https://hybrid-analysis.com/signup
+#   Free: yes. Limit: shown on your account page.
+hybridanalysis = ""
+
+# Triage: sandbox scores, families and extracted C2 addresses
+#   Sign up: https://tria.ge/signup
+#   Free: yes, for approved accounts. Limit: no figure published.
+triage = ""
+
+# Kaspersky OpenTIP: Kaspersky reputation and detection names
+#   Sign up: https://opentip.kaspersky.com
+#   Free: yes. Limit: 2,000 requests a day.
+opentip = ""
+
+# MetaDefender: OPSWAT multi-engine results
+#   Sign up: https://metadefender.com
+#   Free: yes. Limit: shown on your account page.
+metadefender = ""
+
+# PolySwarm: engine verdicts and PolyScore
+#   Sign up: https://polyswarm.network
+#   Free: yes. Limit: a daily allowance, shown on your account page.
+polyswarm = ""
+
+# MWDB: CERT Polska tags and parsed configurations
+#   Sign up: https://mwdb.cert.pl/register
+#   Free: yes, for approved accounts. Limit: no figure published.
+mwdb = ""
+
+# Joe Sandbox: deep sandbox verdicts
+#   Sign up: https://jbxcloud.joesecurity.org
+#   Free: limited free plan. Limit: depends on your plan.
+joesandbox = ""
+
+# Intezer: code reuse verdicts and families
+#   Sign up: https://analyze.intezer.com/create-account
+#   Free: limited free plan. Limit: depends on your plan.
+intezer = ""
+
+# AbuseIPDB: crowd reports of attacks, for IP addresses
+#   Sign up: https://www.abuseipdb.com/register
+#   Free: yes. Limit: 1,000 checks a day.
+abuseipdb = ""
+
+# GreyNoise: internet-wide scanners, for IP addresses; works without a key
+#   Sign up: https://viz.greynoise.io/signup
+#   Free: yes, optional. Limit: 50 lookups a week with a business address, 10 a day without a key.
+greynoise = ""
+
+# urlscan.io: recent page scans; works without a key, with a lower limit
+#   Sign up: https://urlscan.io/user/signup
+#   Free: yes, optional. Limit: shown on https://urlscan.io/user/quotas/.
+urlscan = ""
+
+# VirusShare: large malware corpus with archived antivirus results
+#   Sign up: https://virusshare.com
+#   Free: yes, by invitation. Limit: hashbat keeps to 4 requests a minute.
+virusshare = ""
+
+# Valhalla: Nextron YARA rule matches
+#   Sign up: https://valhalla.nextron-systems.com
+#   Free: no, by subscription. Limit: depends on your subscription.
+valhalla = ""
+
+# These sources are free, need no signup and always run. There is nothing to fill in for them.
+#   filescan     FileScan.IO, emulation verdicts: https://www.filescan.io
+#   cymru        Team Cymru MHR, antivirus detection rate: https://hash.cymru.com
+#   hashlookup   CIRCL hashlookup, known software: https://hashlookup.circl.lu
+#   loldrivers   LOLDrivers, vulnerable Windows drivers: https://www.loldrivers.io
+#   bootloaders  Bootloaders.io, revoked bootloaders: https://www.bootloaders.io
+#   feodo        Feodo Tracker, botnet command servers: https://feodotracker.abuse.ch
+#   spamhaus     Spamhaus DROP, criminal networks: https://www.spamhaus.org
+#   shodan       Shodan InternetDB, open ports: https://internetdb.shodan.io
+#   dshield      SANS ISC DShield, attack reports: https://isc.sans.edu
+#   dns          DNS, addresses: https://dns.google
+#   asn          Team Cymru ASN, network owner: https://www.team-cymru.com
+#   rdap         RDAP, registrar and domain age: https://rdap.org
+#   tor          Tor exit list, Tor exits: https://check.torproject.org
+
+[virustotal]
+vt_requests_per_minute = 4   # the free API allows 4. Raise it if you have a premium key
+vendors = []          # engines to show by name, e.g. ["Microsoft", "Sophos"], or ["ALL"]
+deep = false          # also fetch behaviour, contacted hosts and comments (5 requests per file)
+
+[watch]
+webhook = ""          # Slack, Teams, Discord or Mattermost URL that "hashbat watch" reports to
+
+# Your own servers. Repeat a block to add more.
+# [[misp]]
+# name = "work"
+# url = "https://misp.example.org"
+# key = ""
+# verify = true
+#
+# [[cape]]
+# name = "lab"
+# url = "https://cape.example.org"
+# key = ""
+#
+# [[hashlookup]]
+# name = "goldimage"
+# url = "https://hashlookup.example.org"
+
+[cache]
+hit_days = 7          # how long to trust "known file" answers
+miss_days = 1         # how long to trust "never seen it" answers
+
+# Minimum seconds between requests for any other source.
+[pace]
+# hybridanalysis = 1

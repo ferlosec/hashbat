@@ -1,0 +1,7 @@
+A made-up incident note that cites real, long-public indicators. Try: hashbat -f examples/report.txt
+The addresses in it are for: hashbat hosts -f examples/report.txt
+
+03:12  Workstation FIN-07 ran tasksche.exe (ed01ebfbc9eb5bbea545af4d01bf5f1071661840480439c6e5babe8e080e41aa).
+03:12  It looked up iuqerfsodp9ifjaposdfjhgosurijfaewrwergwea[.]com, the WannaCry kill switch, over DNS.
+03:15  An SSH login to the jump host came from 185.220.101[.]1 using a valid account.
+03:40  RTCore64.sys was loaded on the jump host, hash 01aa278b07b58dc46c84bd0b1b5c8e9ee4e62ea0bf7a695862444af32e87f1fd.

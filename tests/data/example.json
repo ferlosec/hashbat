@@ -1,0 +1,725 @@
+{
+ "search": {
+  "items": [
+   {
+    "id": "b3156b2c-4ede-4dcc-aac7-0c93cbe54585",
+    "file": {
+     "name": "1.exe",
+     "mime_type": "application/x-msdownload; format=pe64",
+     "short_type": "peexe",
+     "sha256": "304c528554cbe9dc262dd40cd8d1c8aeaa7fcfc748f456ea5dd86f13e7c91dd1",
+     "link": null
+    },
+    "scan_init": {
+     "id": "6b213401353c2b5bef0df6be"
+    },
+    "state": "success",
+    "verdict": "likely_malicious",
+    "date": "2026-12-15T12:35:14.360000",
+    "tags": [
+     {
+      "source": "MEDIA_TYPE",
+      "isMalwareFamilyTag": false,
+      "tag": {
+       "name": "peexe"
+      }
+     },
+     {
+      "source": "SIGNAL",
+      "isMalwareFamilyTag": false,
+      "tag": {
+       "name": "anti-vm"
+      }
+     },
+     {
+      "source": "SIGNAL",
+      "isMalwareFamilyTag": false,
+      "tag": {
+       "name": "overlay"
+      }
+     },
+     {
+      "source": "SIGNAL",
+      "isMalwareFamilyTag": false,
+      "tag": {
+       "name": "golang"
+      }
+     }
+    ]
+   },
+   {
+    "id": "2e156851-9667-4cef-8c82-b490f08ad5a5",
+    "file": {
+     "name": "69cba13bff9fddcf437fd821083b893091310038",
+     "mime_type": "application/x-msdownload; format=pe64",
+     "short_type": "peexe",
+     "sha256": "304c528554cbe9dc262dd40cd8d1c8aeaa7fcfc748f456ea5dd86f13e7c91dd1",
+     "link": null
+    },
+    "scan_init": {
+     "id": "6b1dfc8060018c00d959d9ef"
+    },
+    "state": "success",
+    "verdict": "likely_malicious",
+    "date": "2026-12-13T02:01:55.947000",
+    "tags": [
+     {
+      "source": "MEDIA_TYPE",
+      "isMalwareFamilyTag": false,
+      "tag": {
+       "name": "peexe"
+      }
+     },
+     {
+      "source": "SIGNAL",
+      "isMalwareFamilyTag": false,
+      "tag": {
+       "name": "anti-vm"
+      }
+     },
+     {
+      "source": "SIGNAL",
+      "isMalwareFamilyTag": false,
+      "tag": {
+       "name": "overlay"
+      }
+     },
+     {
+      "source": "SIGNAL",
+      "isMalwareFamilyTag": false,
+      "tag": {
+       "name": "golang"
+      }
+     }
+    ]
+   }
+  ],
+  "count": 2
+ },
+ "report": {
+  "flowId": "6b213401353c2b5bef0df6be",
+  "fileSize": 22546760,
+  "reports": {
+   "b3156b2c-4ede-4dcc-aac7-0c93cbe54585": {
+    "finalVerdict": {
+     "verdict": "LIKELY_MALICIOUS",
+     "threatLevel": 0.75,
+     "confidence": 1.0,
+     "verdictLabel": "high_risk"
+    },
+    "allSignalGroups": [
+     {
+      "identifier": "H077",
+      "description": "PE imports APIs used for code injection (thread execution hijacking)",
+      "verdict": {
+       "verdict": "LIKELY_MALICIOUS"
+      },
+      "averageSignalStrength": 0.75,
+      "allMitreTechniques": [
+       {
+        "ID": "T1055.003",
+        "name": "Thread Execution Hijacking"
+       },
+       {
+        "ID": "T1574",
+        "name": "Hijack Execution Flow"
+       }
+      ]
+     },
+     {
+      "identifier": "I000",
+      "description": "OSINT source detected malicious resource",
+      "verdict": {
+       "verdict": "LIKELY_MALICIOUS"
+      },
+      "averageSignalStrength": 0.75,
+      "allMitreTechniques": []
+     },
+     {
+      "identifier": "DS004",
+      "description": "Found a processor identification instruction sequence",
+      "verdict": {
+       "verdict": "SUSPICIOUS"
+      },
+      "averageSignalStrength": 0.5,
+      "allMitreTechniques": [
+       {
+        "ID": "T1497.001",
+        "name": "System Checks"
+       }
+      ]
+     },
+     {
+      "identifier": "SIG018",
+      "description": "May dynamically load APIs that use the raw socket API to access the internet",
+      "verdict": {
+       "verdict": "SUSPICIOUS"
+      },
+      "averageSignalStrength": 0.6,
+      "allMitreTechniques": [
+       {
+        "ID": "T1095",
+        "name": "Non-Application Layer Protocol"
+       }
+      ]
+     },
+     {
+      "identifier": "S029",
+      "description": "Found suspicious API references that are not part of the import table",
+      "verdict": {
+       "verdict": "SUSPICIOUS"
+      },
+      "averageSignalStrength": 0.5,
+      "allMitreTechniques": [
+       {
+        "ID": "T1027",
+        "name": "Obfuscated Files or Information"
+       }
+      ]
+     },
+     {
+      "identifier": "H030",
+      "description": "PE imports APIs used to manipulate/query other processes",
+      "verdict": {
+       "verdict": "SUSPICIOUS"
+      },
+      "averageSignalStrength": 0.5,
+      "allMitreTechniques": []
+     },
+     {
+      "identifier": "H128",
+      "description": "PE is compiled as a GUI subsystem executable but lacks GUI-related API imports",
+      "verdict": {
+       "verdict": "SUSPICIOUS"
+      },
+      "averageSignalStrength": 0.5,
+      "allMitreTechniques": [
+       {
+        "ID": "T1036",
+        "name": "Masquerading"
+       }
+      ]
+     },
+     {
+      "identifier": "EF001",
+      "description": "Contains an overlay",
+      "verdict": {
+       "verdict": "SUSPICIOUS"
+      },
+      "averageSignalStrength": 0.5,
+      "allMitreTechniques": []
+     },
+     {
+      "identifier": "H071",
+      "description": "PE imports APIs used to access or modify environment variables",
+      "verdict": {
+       "verdict": "NO_THREAT"
+      },
+      "averageSignalStrength": 0.25,
+      "allMitreTechniques": []
+     },
+     {
+      "identifier": "H064",
+      "description": "PE imports APIs used to create/terminate threads",
+      "verdict": {
+       "verdict": "NO_THREAT"
+      },
+      "averageSignalStrength": 0.25,
+      "allMitreTechniques": []
+     },
+     {
+      "identifier": "H016",
+      "description": "PE imports APIs used to hide other imports",
+      "verdict": {
+       "verdict": "NO_THREAT"
+      },
+      "averageSignalStrength": 0.25,
+      "allMitreTechniques": [
+       {
+        "ID": "T1027.007",
+        "name": "Dynamic API Resolution"
+       }
+      ]
+     },
+     {
+      "identifier": "H004",
+      "description": "PE imports interesting APIs",
+      "verdict": {
+       "verdict": "NO_THREAT"
+      },
+      "averageSignalStrength": 0.25,
+      "allMitreTechniques": []
+     },
+     {
+      "identifier": "H106",
+      "description": "PE imports APIs used to write data on files",
+      "verdict": {
+       "verdict": "NO_THREAT"
+      },
+      "averageSignalStrength": 0.25,
+      "allMitreTechniques": []
+     },
+     {
+      "identifier": "S052",
+      "description": "Found a golang build artifact",
+      "verdict": {
+       "verdict": "NO_THREAT"
+      },
+      "averageSignalStrength": 0.1,
+      "allMitreTechniques": []
+     },
+     {
+      "identifier": "Y001",
+      "description": "Detected cryptographic algorithms",
+      "verdict": {
+       "verdict": "UNKNOWN"
+      },
+      "averageSignalStrength": 0.0,
+      "allMitreTechniques": []
+     }
+    ],
+    "iocs": {
+     "sha1": [
+      {
+       "data": "341af76ffa86a7bfe76a4cb3c93e9b8fce4039a5",
+       "origins": [
+        {
+         "type": "INPUT_FILE",
+         "identifier": "304c528554cbe9dc262dd40cd8d1c8aeaa7fcfc748f456ea5dd86f13e7c91dd1"
+        }
+       ],
+       "verdict": "UNKNOWN",
+       "isInteresting": false
+      }
+     ],
+     "sha256": [
+      {
+       "data": "8367b29af58d5ea2ceb94d32214a432e62233867fd5ed662bab7c0e293eb79be",
+       "origins": [
+        {
+         "type": "INPUT_FILE",
+         "identifier": "304c528554cbe9dc262dd40cd8d1c8aeaa7fcfc748f456ea5dd86f13e7c91dd1"
+        }
+       ],
+       "verdict": "UNKNOWN",
+       "isInteresting": false
+      },
+      {
+       "data": "304c528554cbe9dc262dd40cd8d1c8aeaa7fcfc748f456ea5dd86f13e7c91dd1",
+       "origins": [
+        {
+         "type": "INPUT_FILE",
+         "identifier": "304c528554cbe9dc262dd40cd8d1c8aeaa7fcfc748f456ea5dd86f13e7c91dd1"
+        }
+       ],
+       "verdict": "LIKELY_MALICIOUS",
+       "isInteresting": false
+      }
+     ],
+     "md5": [
+      {
+       "data": "874ddc8b5b77f5de034cabe23df18901",
+       "origins": [
+        {
+         "type": "INPUT_FILE",
+         "identifier": "304c528554cbe9dc262dd40cd8d1c8aeaa7fcfc748f456ea5dd86f13e7c91dd1"
+        }
+       ],
+       "verdict": "UNKNOWN",
+       "isInteresting": false
+      }
+     ]
+    },
+    "resources": {
+     "cc3f5bf7-8bee-466f-8ee6-0eb64d8af231": {
+      "digests": {
+       "SHA-256": "304c528554cbe9dc262dd40cd8d1c8aeaa7fcfc748f456ea5dd86f13e7c91dd1",
+       "MD5": "faafa4242c9e1d3eb0cac86480d1f94e",
+       "SHA-1": "69cba13bff9fddcf437fd821083b893091310038"
+      },
+      "fileSize": 22546760,
+      "digitallySigned": false,
+      "dieInfo": [
+       {
+        "display_str": "Compiler: Go(1.18.X-1.24.0)",
+        "name": "Go",
+        "type": "Compiler",
+        "version": "1.18.X-1.24.0"
+       }
+      ],
+      "emulationData": [],
+      "extendedData": {
+       "imphash": "ed8b780a3ce7ca4aba78a21f6bc3d4e0",
+       "ssdeep": "196608:1eH2C0yBSLk2zfX/BEDyFBENjFlYViZrcC6dCPWNBjyvwzsJLCyV1gzsFihjh:1MZqX/w8iouWQwABCxzskhjh",
+       "dates": {
+        "dateUnix": "0x0       ",
+        "dateUtc": "Thu Jan  1 00:00:00 1970",
+        "dateYear": "1970",
+        "dosDateUnix": "",
+        "dosDateUtc": "",
+        "dosDateYear": ""
+       },
+       "packers": [
+        "tElock v1.0 (private) -> tE!"
+       ],
+       "isPacked": false,
+       "isDigitallySigned": false
+      },
+      "yaraMatches": [
+       {
+        "ruleName": "DebuggerCheck__QueryInfo",
+        "strength": 0.1,
+        "verdict": {
+         "verdict": "NO_THREAT"
+        }
+       },
+       {
+        "ruleName": "DebuggerException__ConsoleCtrl",
+        "strength": 0.1,
+        "verdict": {
+         "verdict": "NO_THREAT"
+        }
+       },
+       {
+        "ruleName": "DebuggerException__SetConsoleCtrl",
+        "strength": 0.1,
+        "verdict": {
+         "verdict": "NO_THREAT"
+        }
+       },
+       {
+        "ruleName": "ThreadControl__Context",
+        "strength": 0.1,
+        "verdict": {
+         "verdict": "NO_THREAT"
+        }
+       },
+       {
+        "ruleName": "SEH__vectored",
+        "strength": 0.1,
+        "verdict": {
+         "verdict": "NO_THREAT"
+        }
+       },
+       {
+        "ruleName": "anti_dbg",
+        "strength": 0.10000000149011612,
+        "verdict": {
+         "verdict": "NO_THREAT"
+        }
+       },
+       {
+        "ruleName": "disable_dep",
+        "strength": 0.10000000149011612,
+        "verdict": {
+         "verdict": "NO_THREAT"
+        }
+       },
+       {
+        "ruleName": "suspicious_obfuscation_using_unescape",
+        "strength": 0.10000000149011612,
+        "verdict": {
+         "verdict": "NO_THREAT"
+        }
+       },
+       {
+        "ruleName": "with_sqlite",
+        "strength": 0.10000000149011612,
+        "verdict": {
+         "verdict": "NO_THREAT"
+        }
+       },
+       {
+        "ruleName": "MD5",
+        "strength": 0.0,
+        "verdict": {
+         "verdict": "UNKNOWN"
+        }
+       },
+       {
+        "ruleName": "SHA1",
+        "strength": 0.0,
+        "verdict": {
+         "verdict": "UNKNOWN"
+        }
+       },
+       {
+        "ruleName": "SHA256",
+        "strength": 0.0,
+        "verdict": {
+         "verdict": "UNKNOWN"
+        }
+       },
+       {
+        "ruleName": "SHA512",
+        "strength": 0.0,
+        "verdict": {
+         "verdict": "UNKNOWN"
+        }
+       },
+       {
+        "ruleName": "AES",
+        "strength": 0.0,
+        "verdict": {
+         "verdict": "UNKNOWN"
+        }
+       },
+       {
+        "ruleName": "SHA224",
+        "strength": 0.10000000149011612,
+        "verdict": {
+         "verdict": "NO_THREAT"
+        }
+       }
+      ]
+     },
+     "a21b90f6-c73e-443a-bdfb-ecc89b020174": {
+      "results": [
+       {
+        "osintProvider": "OPSWAT_REPUTATION",
+        "type": "FILE_HASH_SHA256",
+        "data": {
+         "total_detected_avs": 3.0,
+         "scan_results": {
+          "scan_details": {
+           "AhnLab": {
+            "scan_result_i": 0,
+            "threat_found": ""
+           },
+           "ClamAV": {
+            "scan_result_i": 0,
+            "threat_found": ""
+           },
+           "IKARUS": {
+            "scan_result_i": 1,
+            "threat_found": "Trojan.WinGo.Agent"
+           },
+           "OPSWAT Predictive Alin AI": {
+            "scan_result_i": 1,
+            "threat_found": "Win/malicious_85"
+           },
+           "SentinelOne": {
+            "scan_result_i": 2,
+            "threat_found": "capa_reference_SQL_statements"
+           }
+          }
+         }
+        }
+       }
+      ]
+     }
+    },
+    "file": {
+     "name": "1.exe",
+     "hash": "304c528554cbe9dc262dd40cd8d1c8aeaa7fcfc748f456ea5dd86f13e7c91dd1",
+     "type": "pe"
+    }
+   }
+  }
+ },
+ "reputation": {
+  "sha256": "304c528554cbe9dc262dd40cd8d1c8aeaa7fcfc748f456ea5dd86f13e7c91dd1",
+  "overall_verdict": "likely_malicious",
+  "fuzzyhash": {
+   "hash": "57cbb890ed0c4f220f0916f6a29d810212d22df525985c4bae6094b76182da94",
+   "verdict": "unknown"
+  },
+  "mdcloud": {
+   "total_av_engines": 16,
+   "detected_av_engines": 3,
+   "scan_time": "2026-12-13T02:01:44.988000"
+  },
+  "filescan_reports": [
+   {
+    "verdict": "likely_malicious",
+    "report_date": "12/15/2026, 12:35:14",
+    "report_id": "b3156b2c-4ede-4dcc-aac7-0c93cbe54585",
+    "flow_id": "6b213401353c2b5bef0df6be"
+   },
+   {
+    "verdict": "likely_malicious",
+    "report_date": "12/13/2026, 02:01:55",
+    "report_id": "2e156851-9667-4cef-8c82-b490f08ad5a5",
+    "flow_id": "6b1dfc8060018c00d959d9ef"
+   }
+  ]
+ },
+ "otx": {
+  "base_indicator": {
+   "indicator": "faafa4242c9e1d3eb0cac86480d1f94e",
+   "type": "FileHash-MD5"
+  },
+  "pulse_info": {
+   "pulses": [
+    {
+     "id": "6b1d02d62496477476455f40",
+     "name": "NemesIIS (CVE-2026-142748): Remote code execution in IIS",
+     "created": "2026-12-12T08:16:22.488000",
+     "indicator_count": 25,
+     "malware_families": [
+      {
+       "id": "EtherHiding",
+       "display_name": "EtherHiding",
+       "target": null
+      },
+      {
+       "id": "XMRig",
+       "display_name": "XMRig",
+       "target": null
+      },
+      {
+       "id": "Metasploit",
+       "display_name": "Metasploit",
+       "target": null
+      },
+      {
+       "id": "Meterpreter",
+       "display_name": "Meterpreter",
+       "target": null
+      },
+      {
+       "id": "SweetPotato",
+       "display_name": "SweetPotato",
+       "target": null
+      },
+      {
+       "id": "WinRing0x64.sys",
+       "display_name": "WinRing0x64.sys",
+       "target": null
+      },
+      {
+       "id": "MinerMonitor",
+       "display_name": "MinerMonitor",
+       "target": null
+      }
+     ],
+     "adversary": "",
+     "tags": [
+      "asp.net",
+      "cve-2026-142748",
+      "minermonitor",
+      "iis",
+      "vulnerable driver abuse",
+      "meterpreter",
+      "winring0x64.sys",
+      "cryptocurrency mining",
+      "remote code execution",
+      "xmrig",
+      "metasploit",
+      "cve-2026-105519",
+      "sweetpotato",
+      "etherhiding",
+      "nemesiis"
+     ],
+     "author": {
+      "username": "AlienVault"
+     },
+     "attack_ids": [
+      {
+       "id": "T1053.005",
+       "name": "Scheduled Task"
+      },
+      {
+       "id": "T1036.005",
+       "name": "Match Legitimate Name or Location"
+      },
+      {
+       "id": "T1543.003",
+       "name": "Windows Service"
+      },
+      {
+       "id": "T1190",
+       "name": "Exploit Public-Facing Application"
+      },
+      {
+       "id": "T1055",
+       "name": "Process Injection"
+      },
+      {
+       "id": "T1572",
+       "name": "Protocol Tunneling"
+      }
+     ]
+    },
+    {
+     "id": "6b22451c8fa86fb7842735ad",
+     "name": "EbeeDec2026 Pt2",
+     "created": "2026-12-16T08:00:28.572000",
+     "indicator_count": 1015,
+     "malware_families": [],
+     "adversary": "NemesIIS, Emperador Ransomware, Orova, Macfinger ClickFix Campaign, FLASHHILL Bootkit, Lattice loade",
+     "tags": [
+      "filehashsha256",
+      "filehashmd5",
+      "filehashsha1"
+     ],
+     "author": {
+      "username": "someone"
+     },
+     "attack_ids": []
+    },
+    {
+     "id": "6b1aa42b5e31ad43cf670291",
+     "name": "NemesIIS (CVE-2026-142748): Mass Exploitation of IIS/ASP.NET Servers - Scanner Infrastructure, Cobalt Strike/Mallox Staging, RATs & Miners (Dec 2026)",
+     "created": "2026-12-10T13:07:55.476000",
+     "indicator_count": 1173,
+     "malware_families": [
+      {
+       "id": "Mallox",
+       "display_name": "Mallox",
+       "target": null
+      },
+      {
+       "id": "Cobalt Strike",
+       "display_name": "Cobalt Strike",
+       "target": null
+      },
+      {
+       "id": "TDGate",
+       "display_name": "TDGate",
+       "target": null
+      },
+      {
+       "id": "NukeRAT",
+       "display_name": "NukeRAT",
+       "target": null
+      },
+      {
+       "id": "GodPotato",
+       "display_name": "GodPotato",
+       "target": null
+      }
+     ],
+     "adversary": "",
+     "tags": [
+      "NemesIIS",
+      "CVE-2026-142748",
+      "IIS",
+      "ASP.NET",
+      "mass exploitation",
+      "Cobalt Strike",
+      "Mallox",
+      "TDGate",
+      "ARTEX-FLEET",
+      "NukeRAT",
+      "GodPotato",
+      "cryptominer",
+      "web shell"
+     ],
+     "author": {
+      "username": "someone"
+     },
+     "attack_ids": []
+    }
+   ]
+  },
+  "false_positive": []
+ },
+ "cymru": {
+  "Answer": [
+   {
+    "data": "1797536667 13"
+   }
+  ]
+ }
+}
