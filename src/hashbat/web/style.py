@@ -1,4 +1,7 @@
-:root {
+# ruff: noqa: E501  (stylesheet rules, kept one per line as in CSS)
+"""The web page's stylesheet, served at /app.css. Kept in Python so the package is Python only."""
+
+CSS = r""":root {
   color-scheme: dark;
   --ground: #12151c;
   --raised: #1a1e28;
@@ -137,3 +140,4 @@ select {
   border: 1px solid var(--line); border-radius: 4px; font: inherit; font-size: 14px;
 }
 .cols button { margin-top: 10px; padding: 6px 12px; font-size: 13px; }
+"""

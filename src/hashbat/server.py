@@ -19,7 +19,6 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from importlib.resources import files
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
@@ -31,7 +30,7 @@ from .engine import Engine
 from .export import FORMATS
 from .models import Finding
 from .targets import complaint, extract
-from .web import page
+from .web import page, style
 
 MAX_BODY = 1_000_000
 MAX_TARGETS = 500
@@ -131,7 +130,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(303, b"", HTML, {"Location": "/", "Set-Cookie": cookie})
             return self._page() if self._allowed() else self._page(403, locked=True)
         if path == "/app.css":
-            return self._send(200, files("hashbat").joinpath("web", "app.css").read_bytes(), "text/css; charset=utf-8")
+            return self._send(200, style.CSS.encode(), "text/css; charset=utf-8")
         if path == "/logo.svg":
             return self._send(200, art.svg().encode(), "image/svg+xml")
         if not path.startswith("/api/"):

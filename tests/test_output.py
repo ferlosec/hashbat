@@ -25,6 +25,7 @@ from hashbat.net import Client, NotFound, Resting
 from hashbat.server import make_server
 from hashbat.targets import Target
 from hashbat.verdict import conclude
+from hashbat.web import style
 
 MD5 = "84c82835a5d21bbcf75a61706d8ab549"
 OTHER_MD5 = "db349b97c37d22f5ea1d1841e3c89eb4"
@@ -148,7 +149,7 @@ def test_the_page_runs_no_script(serve):
     assert status == 200 and b"<script" not in page.lower() and "script-src" not in policy
     assert "form-action 'self'" in policy and b'action="/check"' in page and b"></textarea>" in page
     web = Path(server_module.__file__).parent / "web"
-    assert sorted(p.suffix for p in web.iterdir() if p.is_file()) == [".css", ".py", ".py"]
+    assert sorted(p.suffix for p in web.iterdir() if p.is_file()) == [".py", ".py", ".py"]
 
 
 def test_the_page_checks_and_exports_through_forms(serve):
@@ -340,7 +341,7 @@ def test_purple_is_the_interface_colour_and_verdicts_keep_theirs(stub_engine, mo
         "benign": "#52b788",
         "neutral": "#8fb8de",
     }
-    css = (Path(art.__file__).parent / "web" / "app.css").read_text()
+    css = style.CSS
     assert "--accent: #a78bfa" in css and "--malicious: #ff6b78" in css and "#f5b83d" not in css.split("--malicious")[0]
 
 
